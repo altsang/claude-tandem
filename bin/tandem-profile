@@ -185,7 +185,14 @@ cmd_desktop(){
   local app="$CLAUDE_APP"
   if dock_icon_on "$p"; then
     # Claude updated since the copy was made, or it was never built: refresh it — instant
-    runtime_current "$p" || cmd_app "$p" >/dev/null 2>&1 || true
+    # Only the copy is rebuilt, from the icon drawn when the Dock icon was turned on. Not
+    # cmd_app: that also rebuilds the launcher this is running from, and draws with Pillow,
+    # which the launcher's python3 may not have. It failed that way and opened plain Claude,
+    # a second unbadged Dock icon (Ji-su, 2026-11-24, finding 37).
+    if ! runtime_current "$p"; then
+      if [ -f "$CONFDIR/runtimes/$p/icon.icns" ]; then make_runtime "$p" "$CONFDIR/runtimes/$p/icon.icns" >/dev/null 2>&1 || true
+      else cmd_app "$p" >/dev/null 2>&1 || true; fi
+    fi
     if runtime_current "$p"; then app="$(runtime_app "$p")"
     else echo "  - dock icon: couldn't prepare the badged copy; opening Claude without it"; fi
   fi
@@ -386,7 +393,10 @@ sys.exit(0 if ok else 1)' "$badge" || die "--badge takes one or two letters or d
   [ -f "$cfg/.profile-badge.png" ] && bimg="$cfg/.profile-badge.png"
   mkdir -p "$HOME/Applications"
   rm -rf "$app"   # osacompile will not replace an existing bundle's icon cleanly
-  osacompile -o "$app" -e "do shell script quoted form of \"$HERE/tandem-profile\" & \" desktop $p >/dev/null 2>&1 &\"" \
+  # The launcher runs with launchd's PATH (/usr/bin:/bin:…), so give it this one: with
+  # Homebrew, that is where the python3 with Pillow is (finding 37).
+  local as_path; as_path="$(printf '%s' "$PATH" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+  osacompile -o "$app" -e "do shell script \"PATH=\" & quoted form of \"$as_path\" & \" \" & quoted form of \"$HERE/tandem-profile\" & \" desktop $p >/dev/null 2>&1 &\"" \
     || die "osacompile failed"
   if make_icon "$(label "$p")" "$color" "$app/Contents/Resources/applet.icns" "$btext" "$bimg"; then
     # Current osacompile applets also ship Assets.car and name an icon in it with

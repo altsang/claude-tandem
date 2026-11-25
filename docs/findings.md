@@ -45,6 +45,7 @@
 - [34. A project renamed on claude.ai keeps its old name on the Mac](#34-a-project-renamed-on-claudeai-keeps-its-old-name-on-the-mac) (and projects made only on claude.ai)
 - [35. A project made on claude.ai can't be moved to another account — Tandem won't use Claude's sign-in](#35-a-project-made-on-claudeai-cant-be-moved-to-another-account--tandem-wont-use-claudes-sign-in)
 - [36. Chrome keeps a helper running from the Dock copy — and repair waited on it forever](#36-chrome-keeps-a-helper-running-from-the-dock-copy--and-repair-waited-on-it-forever)
+- [37. After a Claude update, the launcher opened plain Claude — it couldn't draw the badge](#37-after-a-claude-update-the-launcher-opened-plain-claude--it-couldnt-draw-the-badge)
 - [Two commands that caused damage during development](#two-commands-that-caused-damage-during-development)
 
 </details>
@@ -1037,6 +1038,25 @@ a running process keeps its open files, and the clone puts the same paths back.
 The manifest itself is left alone. Claude rewrites it whenever an instance opens, so the copy that
 opened last owns the Chrome bridge. Turning a profile's Dock icon off deletes its copy, and Claude in
 Chrome then can't start its helper until another Claude has opened and written the manifest again.
+
+## 37. After a Claude update, the launcher opened plain Claude — it couldn't draw the badge
+
+**Seen 2026-11-24 on Ji-su** (Homebrew install, 1.3.4). The **Claude (Junipera)** launcher opened the
+right account, but in a second, unbadged Claude icon, not the badged one.
+
+When Claude has updated since a profile's Dock copy was made, `desktop` rebuilds the copy before it
+opens it, and it did that by running all of `app <p>`. That also rebuilds the launcher and draws both
+icons with Pillow. A launcher runs `tandem-profile` itself, not Homebrew's `tandem` wrapper, so it
+gets launchd's PATH: `python3` is `/usr/bin/python3`, which has no Pillow on either Mac. Drawing
+failed, the copy wasn't rebuilt, and `desktop` fell back to opening `/Applications/Claude.app`
+with the profile: the right account, in Claude's own icon. With Homebrew, the Python that has Pillow
+is on the PATH only through the wrapper.
+
+**Fix (1.3.5):** `desktop` rebuilds only the copy, from the `runtimes/<p>/icon.icns` drawn when the
+Dock icon was turned on. A clone and an icon set need no Python. `app <p>` now also builds the
+launcher to run with the PATH it was built under, so a launcher made from a terminal or the app
+finds the same `python3`. Launchers built before 1.3.5 keep launchd's PATH until `tandem profile app
+<p>` rebuilds them, but the first change already covers them.
 
 ---
 
