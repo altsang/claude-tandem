@@ -1058,6 +1058,28 @@ launcher to run with the PATH it was built under, so a launcher made from a term
 finds the same `python3`. Launchers built before 1.3.5 keep launchd's PATH until `tandem profile app
 <p>` rebuilds them, but the first change already covers them.
 
+## 38. Claude's updater updated a profile's Dock copy in place, and the badge went with it
+
+**Seen 2026-12-03 on Ji-su** (1.3.5). Clicking the pinned **Claude (Junipera)** launcher opened
+Junipera in a second Dock icon showing plain Claude, with no badge. Two icons is expected (see
+"Pin the launcher" in profiles.md); the missing badge wasn't.
+
+Squirrel updates the bundle it runs from. Running inside the Junipera copy, it updated
+`~/.config/claude-tandem/runtimes/Junipera/Claude.app` itself three times (ShipIt_stderr.log:
+2026-12-01 16:01 and 16:13, 2026-12-02 00:22), each time swapping in a fresh bundle without the
+`Icon\r` file that carries the badge. The copy's version then matched `/Applications/Claude.app`,
+so `runtime_current` called it up to date and nothing rebuilt it.
+
+The badge can't be put back on a copy that has run. macOS App Management lets nothing but Claude's
+own updater write inside it: `setIconForFile` returns `false` (the old code ignored that, because
+osascript still exits 0), and even `touch` inside the bundle gets "Operation not permitted". The
+same call on a fresh clone that never ran succeeds.
+
+**Fix (1.3.6):** `runtime_current` also requires the `Icon\r` file, so `desktop` rebuilds an
+unbadged copy (delete, clone, set the icon) the next time the profile opens while it isn't running.
+`make_runtime` now checks the icon call's result. A copy that is running keeps the plain icon until
+the profile is quit and reopened.
+
 ---
 
 ## Two commands that caused damage during development

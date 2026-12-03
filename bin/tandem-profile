@@ -288,9 +288,22 @@ PY
 # split on whitespace — sees it without a change.
 runtime_app(){ echo "$CONFDIR/runtimes/$1/Claude.app"; }
 dock_icon_on(){ [ -f "$(config_dir "$1")/.profile-dock-icon" ]; }
-runtime_current(){   # built, and from the Claude.app installed now
+# Built, from the Claude.app installed now, and still wearing its badge. The badge is the
+# copy's custom icon, an Icon\r file in the bundle. Claude's updater, running inside a profile's
+# copy, updates that copy in place and drops the file: the version then matches Claude.app,
+# but the copy shows plain Claude (Ji-su, 2026-12-02, finding 38). Once a copy has run, App
+# Management lets nothing but Claude's updater write inside it, so a lost badge can't be put
+# back: the copy is rebuilt instead.
+runtime_current(){
   local app; app="$(runtime_app "$1")"
-  [ -d "$app" ] && [ "$(defaults read "$app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)" = "$(app_version)" ]
+  [ -d "$app" ] && [ -f "$app/Icon"$'\r' ] \
+    && [ "$(defaults read "$app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)" = "$(app_version)" ]
+}
+# setIconForFile reports failure by returning false, not by exit status.
+set_runtime_icon(){   # <id> <icon file>
+  local app; app="$(runtime_app "$1")"
+  [ "$(osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$2'), '$app', 0)" 2>/dev/null)" = true ] \
+    && [ -f "$app/Icon"$'\r' ]
 }
 # Anything running from this profile's copy, with or without its profile — its main
 # process or a helper under Contents/Frameworks. Rebuilding then would delete the bundle
@@ -324,8 +337,7 @@ make_runtime(){   # <id> <icon file>
   if desktop_running "$p" || runtime_busy "$p"; then echo "  - dock icon: '$(label "$p")' is open — it takes effect after you quit and reopen it"; return 1; fi
   rm -rf "$app"; mkdir -p "$(dirname "$app")"   # exact path: our own clone
   cp -Rc "$CLAUDE_APP" "$app" 2>/dev/null || cp -R "$CLAUDE_APP" "$app" || return 1   # -c: APFS clone
-  osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$icon'), '$app', 0)" >/dev/null 2>&1 \
-    || { echo "  - dock icon: could not set the icon"; return 1; }
+  set_runtime_icon "$p" "$icon" || { echo "  - dock icon: could not set the icon"; return 1; }
   codesign --verify "$app" 2>/dev/null || { rm -rf "$app"; echo "  - dock icon: the copy failed its signature check, so it was removed"; return 1; }
 }
 remove_runtime(){ local d; d="$(dirname "$(runtime_app "$1")")"; [ -d "$d" ] && rm -rf "$d"; return 0; }
@@ -812,7 +824,7 @@ cmd_doctor(){
   local p; for p in $(profiles); do
     desktop_stale "$p" && { echo "  ⚠ '$p' is running code from before the update — quit and reopen it"; }
     if dock_icon_on "$p" && ! runtime_current "$p"; then
-      echo "  - '$(label "$p")': its Dock-icon copy is from an older Claude — refreshed the next time it opens"
+      echo "  - '$(label "$p")': its Dock-icon copy is out of date or lost its badge — rebuilt the next time it opens"
     fi
   done
   if [ "$bad" = 0 ]; then mkdir -p "$(dirname "$STAMP")"; echo "$v" > "$STAMP"; fi
