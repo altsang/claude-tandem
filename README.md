@@ -17,11 +17,15 @@
 |---|---|---|
 | Use a second Claude account while the first is open | ❌ one account signed in at a time | ✅ both apps, both Claude Codes, at once |
 | Tell two open accounts apart | ❌ identical windows, identical Dock icons | ✅ names, badges, a badged Dock icon, a menu-bar switcher and a window |
-| Keep working when one account hits its limit | ❌ start over on the other account | ✅ hand the project across with its files, memory and a brief |
-| Pick up on your other Mac | ❌ files sync, but the session stays on the Mac it ran on: its chat, its project and its memory | ✅ one click per side, or one command — every byte verified |
+| Keep working when one account hits its limit | ❌ start over on the other account¹ | ✅ hand the project across with its files, memory and a brief, automatically |
+| Pick up on your other Mac | ❌ files sync, but the session stays on the Mac it ran on: its chat, its project and its memory¹ | ✅ fully automatic: one click per side, or one command, with every byte verified. No export files to carry, no import dialogs |
 | Know what's where | ❌ nothing says which Mac or account has a project | ✅ every project, every Mac and account, in one view — `tandem where` |
 
 </div>
+
+<sub>¹ Claude has since added its own **Import from another computer**, but it is listed for third-party deployments (Claude through Amazon Bedrock and similar company setups), needs an admin to allow it, and is a manual copy: you export, carry the file to the other Mac and import it there. Nothing then says which copy is current. Tandem's handoff needs none of those steps.</sub>
+
+> **Disclaimer.** The "Claude alone" column describes Claude Desktop 18.19841.1 on personal Pro and Max accounts, checked on 2026-12-03 against the app and [Anthropic's release notes](https://support.claude.com/en/articles/12138966-release-notes). Anthropic ships often, and any of it can change. Check the release notes before relying on a gap listed here. Tandem also works by reading and writing Claude's own data folders (its project list, memory and session files). Anthropic doesn't document them as an interface for other tools, so a Claude update can change them without notice. `tandem doctor` checks what Tandem relies on, and after a Claude update a profile won't open until those checks pass. Run it after each update, and keep backups of work that matters.
 
 ---
 
@@ -136,6 +140,11 @@ Claude Tandem was built to overcome that: to move a Claude project between Macs 
 - a record of who holds it now, so only one place works on it at a time.
 
 *Remote* Claude sessions do sync their chat, but only between Macs signed into the same account, and they reach your files only through folders granted to each session. Handoffs are for everything else ([finding 17](docs/findings.md#17-there-are-two-session-stores--and-only-one-of-them-syncs)).
+
+Claude's own features cover two neighbouring cases, and neither moves the work:
+
+- **Remote Control** lets your phone or claude.ai drive a session that keeps running on the Mac where it started. That's enough when that Mac stays on and the account has usage left. Hand off when that Mac is going to sleep or the account is near its limit.
+- **Import from another computer**, where your plan offers it, copies sessions and projects from an export file you carry across, one dialog at a time. A Tandem handoff is automatic end to end: it sends, verifies every file, claims the project and merges memory with no export files to carry and no import dialogs.
 
 ### How
 
