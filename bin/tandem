@@ -571,9 +571,9 @@ PY
   if [ -z "$todo" ]; then rm -f "$tmp"; echo "  nothing to rename"; return 0; fi
   require_claude_quit
   local f; f="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["spaces"])' "$tmp")"
-  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
-  python3 - "$f" "$tmp" "$todo" <<'PY'
-import json,sys
+  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)" || die "could not back up the projects list ($f) — nothing was changed"
+  python3 - "$f" "$tmp" "$todo" <<'PY' || die "updating the projects list failed (see above) — it was left as it was"
+import json,sys,os
 f,rows,ids=sys.argv[1],json.load(open(sys.argv[2]))["renamed"],sys.argv[3].split()
 d=json.load(open(f))
 names={x.get("name") for x in d.get("spaces",[])}
@@ -586,7 +586,9 @@ for r in rows:
     names.discard(e["name"]); names.add(r["cloud_name"])
     print(f'  ✓ "{e["name"]}" is now "{r["cloud_name"]}", as on claude.ai')
     e["name"]=r["cloud_name"]
-json.dump(d,open(f,"w"),indent=2)
+# Written beside it and swapped in: a failure mid-write leaves the old list whole.
+with open(f+".tmp","w") as fh: json.dump(d,fh,indent=2)
+os.replace(f+".tmp",f)
 PY
   rm -f "$tmp"
 }
@@ -800,8 +802,8 @@ cmd_hold(){
   require_claude_quit
   local f; f="$(spaces_file)" || die "no spaces.json on this Mac"
   mkdir -p "$HOLDDIR"
-  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
-  python3 - "$f" "$name" "${to:-the other Mac}" "$HOLDDIR/$name.json" "$HOLD_OPEN" "$HOLD_CLOSE" <<'PY'
+  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)" || die "could not back up the projects list ($f) — nothing was changed"
+  python3 - "$f" "$name" "${to:-the other Mac}" "$HOLDDIR/$name.json" "$HOLD_OPEN" "$HOLD_CLOSE" <<'PY' || die "updating the projects list failed (see above) — it was left as it was"
 import json,sys,os,datetime
 dst,name,to,stash,OPEN,CLOSE=sys.argv[1:7]
 d=json.load(open(dst))
@@ -827,7 +829,9 @@ import re
 instr=re.sub(re.escape(OPEN)+r".*?"+re.escape(CLOSE)+r"\n*","",instr,flags=re.S)
 e["instructions"]=banner+instr
 e["folders"]=[]
-json.dump(d,open(dst,"w"),indent=2)
+# Written beside it and swapped in: a failure mid-write leaves the old list whole.
+with open(dst+".tmp","w") as fh: json.dump(d,fh,indent=2)
+os.replace(dst+".tmp",dst)
 print(f'  "{name}" held for {to}')
 print(f'      folder unlinked ({len(folders)} path(s) stashed) — Claude here can read nothing')
 print(f'      notice added to the project instructions — sessions here will refuse to edit')
@@ -839,8 +843,8 @@ cmd_release(){
   local name="${1:-}"; [ -n "$name" ] || die "usage: tandem release <Project>"
   require_claude_quit
   local f; f="$(spaces_file)" || die "no spaces.json on this Mac"
-  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
-  python3 - "$f" "$name" "$HOLDDIR/$name.json" "$PROJECTS/$name" "$HOLD_OPEN" "$HOLD_CLOSE" <<'PY'
+  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)" || die "could not back up the projects list ($f) — nothing was changed"
+  python3 - "$f" "$name" "$HOLDDIR/$name.json" "$PROJECTS/$name" "$HOLD_OPEN" "$HOLD_CLOSE" <<'PY' || die "updating the projects list failed (see above) — it was left as it was"
 import json,sys,os,re
 dst,name,stash,fallback,OPEN,CLOSE=sys.argv[1:7]
 d=json.load(open(dst))
@@ -856,7 +860,9 @@ if not folders:
     if not folders:
         folders=[{"path":fallback}]      # canonical shared path; tandem always uses it
     e["folders"]=folders
-json.dump(d,open(dst,"w"),indent=2)
+# Written beside it and swapped in: a failure mid-write leaves the old list whole.
+with open(dst+".tmp","w") as fh: json.dump(d,fh,indent=2)
+os.replace(dst+".tmp",dst)
 if os.path.exists(stash): os.remove(stash)
 print(f'  "{name}" released' + ('' if had else ' (no hold notice was present)'))
 for x in e["folders"]: print(f'      folder: {x.get("path")}')
@@ -920,9 +926,20 @@ PY
 # is .../Contents/MacOS/Claude; helpers live under Frameworks/.
 claude_running(){
   ps -axo args= | awk -v want="${PROFILE:+--user-data-dir=$USERDATA}" '
+    # The whole argument, not a prefix of it: "…/Claude-work" is also the start of
+    # "…/Claude-work2", and a match here blocks or allows edits to the projects list. Profile names have no
+    # spaces, so the argument ends at a space or the end of the line.
+    function hasarg(s, a,   i, c) {
+      while ((i = index(s, a)) > 0) {
+        c = substr(s, i + length(a), 1)
+        if (c == "" || c == " ") return 1
+        s = substr(s, i + 1)
+      }
+      return 0
+    }
     $1 ~ /\/Claude\.app\/Contents\/MacOS\/Claude$/ {
       has = index($0, "--user-data-dir=") > 0
-      if ((want == "" && !has) || (want != "" && index($0, want) > 0)) found=1   # no early exit: under pipefail it would SIGPIPE ps
+      if ((want == "" && !has) || (want != "" && hasarg($0, want))) found=1   # no early exit: under pipefail it would SIGPIPE ps
     }
     END { exit !found }'
 }
@@ -1111,12 +1128,12 @@ cmd_project_import(){
   [ -n "$src" ] && [ -f "$src" ] || die "no exported definition for \"$name\" in $HANDOFF/projects
      Run 'tandem project-export \"$name\"' on the other Mac first, and give the drive time to sync."
   local f
-  if f="$(spaces_file)"; then cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
+  if f="$(spaces_file)"; then cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)" || die "could not back up the projects list ($f) — nothing was changed"
   else f="$(spaces_file_new)" || die "this profile has no projects list yet, and no account folder to start one in.
      Open Claude${PROFILE:+ ($PROFILE)}, start any task so it sets up the account, quit it, and run this again."
     echo "  first project in this profile — started its projects list"
   fi
-  python3 - "$f" "$src" "$PROJECTS" <<'PY'
+  python3 - "$f" "$src" "$PROJECTS" <<'PY' || die "the import failed (see above) — the projects list was left as it was"
 import json,sys,os
 dst,src,projects=sys.argv[1],sys.argv[2],sys.argv[3]
 d=json.load(open(dst)); e=json.load(open(src))
@@ -1153,7 +1170,9 @@ for p in exported:
     (extra if os.path.isdir(p) and not os.path.islink(p) else missing).append(p)
 e["folders"]=[{"path":path}]+[{"path":p} for p in extra]
 d.setdefault("spaces",[]).insert(0,e)
-json.dump(d,open(dst,"w"),indent=2)
+# Written beside it and swapped in: a failure mid-write leaves the old list whole.
+with open(dst+".tmp","w") as fh: json.dump(d,fh,indent=2)
+os.replace(dst+".tmp",dst)
 print(f'  added "{name}"')
 print(f'  folder: {path}' + ('' if os.path.exists(path) else '   <-- not delivered yet; tandem receive will wait for it'))
 for p in extra: print(f'  also:   {p}')
@@ -1177,9 +1196,9 @@ cmd_project_repath(){
   path="${path/#\~/$HOME}"
   [ -e "$path" ] || die "no such path: $path"
   local f; f="$(spaces_file)" || die "no spaces.json on this Mac"
-  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
-  python3 - "$f" "$name" "$path" "$replace" <<'PY'
-import json,sys
+  cp "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)" || die "could not back up the projects list ($f) — nothing was changed"
+  python3 - "$f" "$name" "$path" "$replace" <<'PY' || die "updating the projects list failed (see above) — it was left as it was"
+import json,sys,os
 dst,name,path,replace=sys.argv[1],sys.argv[2],sys.argv[3],sys.argv[4]
 d=json.load(open(dst))
 e=next((x for x in d.get("spaces",[]) if x["name"]==name),None)
@@ -1192,7 +1211,9 @@ if replace:
     e["folders"]=[{"path":path}]+rest
 else:
     e["folders"]=[{"path":path}]
-json.dump(d,open(dst,"w"),indent=2)
+# Written beside it and swapped in: a failure mid-write leaves the old list whole.
+with open(dst+".tmp","w") as fh: json.dump(d,fh,indent=2)
+os.replace(dst+".tmp",dst)
 print(f'  "{name}" folders: {old} -> {[x["path"] for x in e["folders"]]}')
 PY
   echo "  Relaunch Claude for it to take effect."

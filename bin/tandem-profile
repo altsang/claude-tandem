@@ -95,9 +95,20 @@ profiles(){
 desktop_pid(){
   local want=""; [ "$1" = default ] || want="--user-data-dir=$(data_dir "$1")"
   ps -axo pid=,args= | awk -v want="$want" '
+    # The whole argument, not a prefix of it: "…/Claude-work" is also the start of
+    # "…/Claude-work2", and quit acts on what this returns. Profile names have no
+    # spaces, so the argument ends at a space or the end of the line.
+    function hasarg(s, a,   i, c) {
+      while ((i = index(s, a)) > 0) {
+        c = substr(s, i + length(a), 1)
+        if (c == "" || c == " ") return 1
+        s = substr(s, i + 1)
+      }
+      return 0
+    }
     $2 ~ /\/Claude\.app\/Contents\/MacOS\/Claude$/ {
       has = index($0, "--user-data-dir=") > 0
-      if (!pid && ((want == "" && !has) || (want != "" && index($0, want) > 0))) pid=$1   # no early exit: under pipefail it would SIGPIPE ps
+      if (!pid && ((want == "" && !has) || (want != "" && hasarg($0, want)))) pid=$1   # no early exit: under pipefail it would SIGPIPE ps
     }
     END { if (pid) print pid; exit !pid }'
 }

@@ -46,6 +46,8 @@
 - [35. A project made on claude.ai can't be moved to another account — Tandem won't use Claude's sign-in](#35-a-project-made-on-claudeai-cant-be-moved-to-another-account--tandem-wont-use-claudes-sign-in)
 - [36. Chrome keeps a helper running from the Dock copy — and repair waited on it forever](#36-chrome-keeps-a-helper-running-from-the-dock-copy--and-repair-waited-on-it-forever)
 - [37. After a Claude update, the launcher opened plain Claude — it couldn't draw the badge](#37-after-a-claude-update-the-launcher-opened-plain-claude--it-couldnt-draw-the-badge)
+- [38. Claude's updater updated a profile's Dock copy in place, and the badge went with it](#38-claudes-updater-updated-a-profiles-dock-copy-in-place-and-the-badge-went-with-it)
+- [39. Quit could match the wrong profile, and a failed import reported success](#39-quit-could-match-the-wrong-profile-and-a-failed-import-reported-success)
 - [Two commands that caused damage during development](#two-commands-that-caused-damage-during-development)
 
 </details>
@@ -1079,6 +1081,33 @@ same call on a fresh clone that never ran succeeds.
 unbadged copy (delete, clone, set the icon) the next time the profile opens while it isn't running.
 `make_runtime` now checks the icon call's result. A copy that is running keeps the plain icon until
 the profile is quit and reopened.
+
+
+## 39. Quit could match the wrong profile, and a failed import reported success
+
+**Reported 2026-11-16 by [@alejandrosml](https://github.com/alejandrosml) in
+[issue #1](https://github.com/altsang/claude-tandem/issues/1)** (reviewing 1.3.2), and still
+present in 1.3.6. Three cases, each reproduced by `tests/run.sh` before the fix:
+
+1. **A profile matched by prefix.** `desktop_pid` and `claude_running` looked for
+   `--user-data-dir=…/Claude-work` with awk's `index()`, a substring test, and `…/Claude-work2`
+   starts with that. With only *work2* open, `tandem profile quit work` would have quit it, and
+   edits to *work*'s projects list would have been refused because "Claude is running".
+2. **A failed import said it worked.** The script runs `set -uo pipefail` without `-e`, and nothing
+   checked the Python step's exit. A malformed export made Python fail, then the three lines after
+   it printed "Relaunch Claude. The project appears…" and the command exited 0. The same unchecked
+   exit hid "no local project named …" in `hold`, `release`, `project-repath` and the hold sweep.
+3. **The backup wasn't checked, and the list was emptied before being written.** `cp` to the
+   `.bak-` file could fail and the edit went ahead anyway. Python then wrote with
+   `json.dump(d, open(dst, "w"))`, which truncates first, so a failure mid-write could leave the
+   projects list damaged with no backup.
+
+**Fix (1.3.7):** the match now needs the whole argument: the data folder followed by a space or the
+end of the line (profile names can't contain spaces). In all five commands that edit the projects
+list, a failed backup or Python step stops with an error that says the list was not changed. Each
+write goes to `spaces.json.tmp` and is swapped in with `os.replace`, so the old list stays whole
+until the new one is complete. `tests/run.sh` covers all three (18 checks, 8 of which fail on 1.3.6),
+and runs on every push.
 
 ---
 
