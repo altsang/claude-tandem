@@ -167,7 +167,7 @@ struct MainView: View {
             if store.selection == "setup" || store.selection == nil {
                 GetStartedView(store: store)
                     .navigationTitle("Get Started")
-                    .navigationSubtitle(store.setupLeft == 0 ? "All set" : "\(store.setupLeft) step\(store.setupLeft == 1 ? "" : "s") left")
+                    .navigationSubtitle(store.setupLeft == 0 ? String(localized: "All set") : String(localized: "\(store.setupLeft) steps left"))
             } else if store.selection == "handoffs" {
                 HandoffsView(store: store).navigationTitle("Inbox")
             } else if store.selection == "projects" {
@@ -250,7 +250,7 @@ struct ProfileRow: View {
             }
         }
         .padding(.vertical, 2)
-        .help(p.email ?? "Claude Code not signed in")
+        .help(p.email ?? String(localized: "Claude Code not signed in"))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(p.name), \(profileLine(p, email: false))")
     }
@@ -258,13 +258,13 @@ struct ProfileRow: View {
 
 /// "you@x.com · Max · Claude open": a profile's account and whether its Claude runs, in words.
 func profileLine(_ p: Profile, email: Bool) -> String {
-    let state = p.stale ? "Reopen to update" : (p.open ? "Claude open" : "Claude closed")
-    return [email ? (p.email ?? "Claude Code not signed in") : nil, p.plan?.capitalized, state]
+    let state = p.stale ? String(localized: "Reopen to update") : (p.open ? String(localized: "Claude open") : String(localized: "Claude closed"))
+    return [email ? (p.email ?? String(localized: "Claude Code not signed in")) : nil, p.plan?.capitalized, state]
         .compactMap { $0 }.joined(separator: " · ")
 }
 
 func who(_ p: Profile) -> String {
-    [p.email ?? "Claude Code not signed in", p.plan?.capitalized].compactMap { $0 }.joined(separator: " · ")
+    [p.email ?? String(localized: "Claude Code not signed in"), p.plan?.capitalized].compactMap { $0 }.joined(separator: " · ")
 }
 
 // MARK: a profile
@@ -283,7 +283,7 @@ struct ProfileDetail: View {
                 if let n = p.adoptable, n > 0 {
                     GroupBox("Earlier sessions") {
                         HStack {
-                            Text("Before it had its own profile, this account was used in your regular Claude. \(n) Claude Code session\(n == 1 ? " is" : "s are") still there.")
+                            Text("Before it had its own profile, this account was used in your regular Claude. \(n) Claude Code sessions are still there.")
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer()
                             Button("Bring Them In…") { app?.adoptWizard(p.id) }
@@ -373,7 +373,7 @@ struct ProfileDetail: View {
 
     var nameBox: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CommitField(value: p.name, placeholder: "Name", commit: saveName).frame(maxWidth: 240)
+            CommitField(value: p.name, placeholder: String(localized: "Name", comment: "Placeholder for a profile’s display name"), commit: saveName).frame(maxWidth: 240)
             Text(p.isDefault
                  ? "Shown here and in the menu bar, and works with tandem --profile. It stays Claude.app itself, and “default” keeps working too."
                  : "Works everywhere the id “\(p.id)” does — tandem --profile, the menu bar. The folders keep the id, so sign-ins and handoffs are untouched. The launcher becomes “Claude (new name)”, so drag it to the Dock again.")
@@ -385,7 +385,8 @@ struct ProfileDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 CommitField(value: p.badgeImage == nil ? p.badge : "",
-                            placeholder: p.badgeImage == nil ? "Initial" : "Image", commit: saveBadge).frame(width: 120)
+                            placeholder: p.badgeImage == nil ? String(localized: "Initial", comment: "Placeholder: the letter(s) shown on a profile’s badge")
+                                                              : String(localized: "Image", comment: "Placeholder: the badge uses a picture instead of letters"), commit: saveBadge).frame(width: 120)
                 Button(p.badgeImage == nil ? "Choose Image…" : "Change Image…") { chooseImage() }
             }
             HStack(spacing: 8) {
@@ -436,7 +437,7 @@ struct ProfileDetail: View {
     func chooseImage() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.message = "Choose an image for \(p.name)’s badge"
+        panel.message = String(localized: "Choose an image for \(p.name)’s badge")
         if panel.runModal() == .OK, let url = panel.url { app?.cli(["app", p.id, "--badge-image", url.path]) }
     }
 }
@@ -468,45 +469,46 @@ struct GetStartedView: View {
                 .padding(.bottom, 6)
 
                 Step(done: FileManager.default.fileExists(atPath: "/Applications/Claude.app"),
-                     title: "Claude is installed",
-                     detail: "Every profile runs the one Claude.app in /Applications — Tandem never changes it.") {
+                     title: String(localized: "Claude is installed"),
+                     detail: String(localized: "Every profile runs the one Claude.app in /Applications — Tandem never changes it.")) {
                     EmptyView()
                 }
                 Step(done: p != nil,
-                     title: p.map { "A profile for your second account: \($0.name)" } ?? "Make a profile for your second account",
-                     detail: "Its own sign-ins for Claude and Claude Code. Skills, settings and CLAUDE.md stay shared.") {
+                     title: p.map { String(localized: "A profile for your second account: \($0.name)") } ?? String(localized: "Make a profile for your second account"),
+                     detail: String(localized: "Its own sign-ins for Claude and Claude Code. Skills, settings and CLAUDE.md stay shared.")) {
                     if p == nil { Button("New Profile…") { store.showNewProfile = true } }
                 }
                 Step(done: p?.desktopAccount != nil,
-                     title: "Sign in to Claude as \(p?.name ?? "it")",
-                     detail: "When claude.ai opens to sign in, copy the link into a private browser window. Otherwise it signs the new profile into the account your browser already has.") {
+                     title: p.map { String(localized: "Sign in to Claude as \($0.name)") } ?? String(localized: "Sign in to Claude as it"),
+                     detail: String(localized: "When claude.ai opens to sign in, copy the link into a private browser window. Otherwise it signs the new profile into the account your browser already has.")) {
                     if let p, p.desktopAccount == nil {
                         Button("Open Claude as \(p.name)") { app?.cli(["desktop", p.id]) { self.app?.watchForSignIn(p.id) } }
                     }
                 }
                 Step(done: p?.email != nil,
-                     title: "Sign in to Claude Code as \(p?.name ?? "it")",
-                     detail: "Once, in Terminal. Afterwards Claude’s Code tab and Claude Code in a terminal share that sign-in.") {
+                     title: p.map { String(localized: "Sign in to Claude Code as \($0.name)") } ?? String(localized: "Sign in to Claude Code as it"),
+                     detail: String(localized: "Once, in Terminal. Afterwards Claude’s Code tab and Claude Code in a terminal share that sign-in.")) {
                     if let p, p.email == nil { Button("Open Claude Code") { app?.openCode(p.id, name: p.name) } }
                 }
                 Step(done: p?.launcher.map(dockPinned) ?? false,
-                     title: "Put \(p?.name ?? "its")’s launcher in the Dock",
-                     detail: "Drag “Claude (\(p?.name ?? "name"))” from ~/Applications to the Dock. Pin the launcher, not the running app — that icon opens your default account.") {
+                     title: p.map { String(localized: "Put \($0.name)’s launcher in the Dock") } ?? String(localized: "Put its launcher in the Dock"),
+                     detail: p.map { String(localized: "Drag “Claude (\($0.name))” from ~/Applications to the Dock. Pin the launcher, not the running app — that icon opens your default account.") }
+                         ?? String(localized: "Drag “Claude (name)” from ~/Applications to the Dock. Pin the launcher, not the running app — that icon opens your default account.")) {
                     if let l = p?.launcher, !dockPinned(l) {
                         Button("Show Launcher in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: l)]) }
                     }
                 }
                 Step(done: skillAdded,
-                     title: "Add the /handoff skill — for handing projects over",
-                     detail: "In Claude › Settings › Skills › Add, once in each account you hand work from. Skip it if you only want two accounts side by side.") {
+                     title: String(localized: "Add the /handoff skill — for handing projects over"),
+                     detail: String(localized: "In Claude › Settings › Skills › Add, once in each account you hand work from. Skip it if you only want two accounts side by side.")) {
                     if !skillAdded {
                         Button("Show Skill File") { app?.showSkill() }
                         Button("Done") { skillAdded = true }
                     }
                 }
                 Step(done: loginOn,
-                     title: "Open Claude Tandem at login",
-                     detail: "Keeps the menu bar switcher there after a restart.") {
+                     title: String(localized: "Open Claude Tandem at login"),
+                     detail: String(localized: "Keeps the menu bar switcher there after a restart.")) {
                     if !loginOn { Button("Turn On") { app?.toggleLogin(); loginOn = SMAppService.mainApp.status == .enabled } }
                 }
             }
@@ -763,13 +765,13 @@ struct HandoffsSettings: View {
                     Text("Receive Automatically").tag("auto")
                     Text("Only Show It in Handoffs").tag("off")
                 } label: {
-                    HStack { Text("When a handoff arrives"); InfoButton(text: "Receiving verifies every file before it claims the project. If that profile’s Claude is open, the steps that need it closed wait until it quits, then finish on their own.") }
+                    HStack { Text("When a handoff arrives"); InfoButton(text: String(localized: "Receiving verifies every file before it claims the project. If that profile’s Claude is open, the steps that need it closed wait until it quits, then finish on their own.")) }
                 }
                 Picker(selection: Binding(get: { store.config["on-brief"] ?? "ask" }, set: { store.setConfig("on-brief", $0) })) {
                     Text("Ask Before Sending").tag("ask")
                     Text("Send Automatically").tag("auto")
                 } label: {
-                    HStack { Text("When /handoff writes a brief"); InfoButton(text: "/handoff leaves a note saying where the brief is going. Sending automatically only happens when that names a profile or Mac Tandem knows.") }
+                    HStack { Text("When /handoff writes a brief"); InfoButton(text: String(localized: "/handoff leaves a note saying where the brief is going. Sending automatically only happens when that names a profile or Mac Tandem knows.")) }
                 }
             } footer: {
                 Text("The same settings tandem watch follows on a Mac without the app.").font(.caption).foregroundStyle(.secondary)
@@ -788,15 +790,15 @@ struct GeneralSettings: View {
         let ghostty = store.app?.ghosttyInstalled ?? false
         Form {
             Toggle(isOn: Binding(get: { loginOn }, set: { _ in store.app?.toggleLogin(); loginOn = SMAppService.mainApp.status == .enabled })) {
-                HStack { Text("Open Claude Tandem at login"); InfoButton(text: "Leave it on: Tandem only hears about handoffs, and publishes the card that shows this Mac on your other Mac, while it runs.") }
+                HStack { Text("Open Claude Tandem at login"); InfoButton(text: String(localized: "Leave it on: Tandem only hears about handoffs, and publishes the card that shows this Mac on your other Mac, while it runs.")) }
             }
             Picker(selection: Binding(get: { store.app?.terminalApp ?? "Terminal" }, set: { terminal = $0 })) {
                 Text("Terminal").tag("Terminal")
                 if ghostty { Text("Ghostty").tag("Ghostty") }
             } label: {
                 HStack { Text("Open Claude Code in")
-                    InfoButton(text: ghostty ? "Ghostty opens a new window in the Ghostty you already have open. The first time, macOS asks whether Claude Tandem may control it."
-                                             : "Install Ghostty to use it here.") }
+                    InfoButton(text: ghostty ? String(localized: "Ghostty opens a new window in the Ghostty you already have open. The first time, macOS asks whether Claude Tandem may control it.")
+                                             : String(localized: "Install Ghostty to use it here.")) }
             }
         }
         .formStyle(.grouped).frame(width: 520).fixedSize()
@@ -808,10 +810,10 @@ struct MaintenanceSettings: View {
     var body: some View {
         Form {
             Section {
-                row("Run Doctor", "The shared drive, iCloud, the engine, folder links, and whether this Claude still works with profiles. Changes nothing.", ["doctor"], "tandem doctor")
-                row("Sync Claude Code Sessions", "Copies sessions between profiles, so /resume finds them anywhere.", ["profile", "sync"], "tandem profile sync")
-                row("Find Conflict Copies", "iCloud’s “name 2” copies in the shared tree. Reports only.", ["conflicts"], "tandem conflicts")
-                row("Update the Shared Engine", "Puts this version’s engine on the shared drive, for every Mac.", ["deploy"], "tandem deploy")
+                row(String(localized: "Run Doctor"), String(localized: "The shared drive, iCloud, the engine, folder links, and whether this Claude still works with profiles. Changes nothing."), ["doctor"], "tandem doctor")
+                row(String(localized: "Sync Claude Code Sessions"), String(localized: "Copies sessions between profiles, so /resume finds them anywhere."), ["profile", "sync"], "tandem profile sync")
+                row(String(localized: "Find Conflict Copies"), String(localized: "iCloud’s “name 2” copies in the shared tree. Reports only."), ["conflicts"], "tandem conflicts")
+                row(String(localized: "Update the Shared Engine"), String(localized: "Puts this version’s engine on the shared drive, for every Mac."), ["deploy"], "tandem deploy")
             }
         }
         .formStyle(.grouped).frame(width: 520).fixedSize()
@@ -892,7 +894,7 @@ struct ProfileProjects: View {
                     Label(name, systemImage: "lock.fill").foregroundStyle(.secondary)
                     Text("locked here since it was handed away").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Unlock") { store.runLog("Unlock \(name) for \(p.name)", store.profileArgs(side) + ["release", name]) }
+                    Button("Unlock") { store.runLog(String(localized: "Unlock \(name) for \(p.name)"), store.profileArgs(side) + ["release", name]) }
                         .help(p.open ? "Quit \(p.name)’s Claude first — unlocking edits its project list" : "tandem release")
                 }
             }

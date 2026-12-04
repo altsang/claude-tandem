@@ -10,3 +10,6 @@
 HANDOFF_*.md
 events/
 .DS_Store
+
+# A throwaway test language from tools/l10n.py pseudo
+macos/ClaudeTandem/Resources/pseudo.lproj/

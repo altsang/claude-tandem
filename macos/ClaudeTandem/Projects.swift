@@ -235,8 +235,12 @@ struct ProjectsView: View {
 
     func subtitle(_ rows: [PRow]) -> String {
         let s = rows.filter(\.shared).count, c = rows.filter { $0.cloud != nil }.count
-        return "\(rows.count) project\(rows.count == 1 ? "" : "s") · \(s) shared · \(rows.count - s - c) on one Mac"
-            + (c > 0 ? " · \(c) on claude.ai" : "")
+        let one = rows.count - s - c
+        var parts = [String(localized: "\(rows.count) projects", comment: "Projects subtitle: how many projects in all"),
+                     String(localized: "\(s) shared", comment: "Projects subtitle: how many are shared between Macs"),
+                     String(localized: "\(one) on one Mac", comment: "Projects subtitle: how many exist on a single Mac only")]
+        if c > 0 { parts.append(String(localized: "\(c) on claude.ai", comment: "Projects subtitle: how many live on claude.ai")) }
+        return parts.joined(separator: " · ")
     }
 
     func sections(_ rows: [PRow]) -> [(String, [PRow])] {
@@ -244,17 +248,17 @@ struct ProjectsView: View {
         func keep(_ t: String, _ f: (PRow) -> Bool) -> (String, [PRow])? {
             let l = sorted.filter(f); return l.isEmpty ? nil : (t, l)
         }
-        let onCloud = keep("On claude.ai · on every Mac") { $0.cloud != nil }
+        let onCloud = keep(String(localized: "On claude.ai · on every Mac", comment: "Projects list section heading")) { $0.cloud != nil }
         switch group {
         case "where":
             let macs = store.places.map(\.mac).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            return macs.compactMap { m in keep("On \(m)") { store.place(store.home($0))?.mac == m } }
-                + [keep("Not recorded") { store.home($0) == nil && $0.cloud == nil }, onCloud].compactMap { $0 }
+            return macs.compactMap { m in keep(String(localized: "On \(m)", comment: "Projects list section heading: the Mac the projects are on")) { store.place(store.home($0))?.mac == m } }
+                + [keep(String(localized: "Not recorded", comment: "Projects list section heading: projects with no recorded place")) { store.home($0) == nil && $0.cloud == nil }, onCloud].compactMap { $0 }
         case "profile":
             return store.placeGroups.compactMap { g in keep(g.name) { store.place(store.home($0))?.name == g.name || $0.cloud == g.name } }
-                + [keep("Not recorded") { store.home($0) == nil && $0.cloud == nil }].compactMap { $0 }
+                + [keep(String(localized: "Not recorded", comment: "Projects list section heading: projects with no recorded place")) { store.home($0) == nil && $0.cloud == nil }].compactMap { $0 }
         default:
-            return [keep("Shared · moves between places", \.shared), keep("Only on one Mac") { !$0.shared && $0.cloud == nil },
+            return [keep(String(localized: "Shared · moves between places", comment: "Projects list section heading"), \.shared), keep(String(localized: "Only on one Mac", comment: "Projects list section heading")) { !$0.shared && $0.cloud == nil },
                     onCloud].compactMap { $0 }
         }
     }
@@ -270,7 +274,7 @@ struct ProjectsView: View {
                     HStack(spacing: 0) {
                         ForEach(g.places) { pl in
                             Text(pl.mac).font(.caption).foregroundStyle(pl.here ? Color.accentColor : .secondary)
-                                .frame(width: Self.col).help(pl.here ? "\(pl.mac) · \(pl.name) — this Mac" : "\(pl.mac) · \(pl.name)")
+                                .frame(width: Self.col).help(pl.here ? String(localized: "\(pl.mac) · \(pl.name) — this Mac", comment: "Tooltip on a column header: Mac · profile, and this is the Mac you are on") : "\(pl.mac) · \(pl.name)")
                         }
                     }
                 }
@@ -283,15 +287,17 @@ struct ProjectsView: View {
     var legend: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 16) {
-                legendItem(.holds, "Has it"); legendItem(.coming, "On its way")
-                legendItem(.copy, "Old copy, locked"); legendItem(.only, "Only here")
-                legendItem(.cloud, "On claude.ai")
+                legendItem(.holds, String(localized: "Has it", comment: "Projects legend, capitalised: this place holds the project"))
+                legendItem(.coming, String(localized: "On its way", comment: "Projects legend, capitalised: the project is being sent to this place"))
+                legendItem(.copy, String(localized: "Old copy, locked", comment: "Projects legend: a stale, locked copy is here"))
+                legendItem(.only, String(localized: "Only here", comment: "Projects legend, capitalised: the project exists only in this place"))
+                legendItem(.cloud, String(localized: "On claude.ai", comment: "Projects legend, capitalised: the project lives on claude.ai"))
             }
             Text("Drag a project’s mark to another profile or Mac to move it there. A project only on this Mac is shared first.").foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 Text("A project on claude.ai is on every Mac signed in to that account. Tandem doesn’t move it.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                InfoButton(text: "A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so it can’t be moved to another profile.")
+                InfoButton(text: String(localized: "A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so it can’t be moved to another profile."))
             }
         }
         .font(.caption)
@@ -314,7 +320,7 @@ struct ProjectGridRow: View {
             HStack(spacing: 8) {
                 Image(systemName: r.cloud != nil ? "cloud" : r.shared ? "folder" : "desktopcomputer").foregroundStyle(.secondary).frame(width: 18)
                 Text(r.name).lineLimit(1).truncationMode(.tail)
-                    .help(store.cloudName(r).map { "\(r.name) — called “\($0)” in Claude" } ?? r.name)
+                    .help(store.cloudName(r).map { String(localized: "\(r.name) — called “\($0)” in Claude", comment: "Tooltip: the project's name here, and the different name Claude shows for it") } ?? r.name)
             }
             .frame(width: nameWidth, alignment: .leading)
             ForEach(store.placeGroups) { g in
@@ -361,13 +367,15 @@ struct PlaceCell: View {
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(.regularMaterial, in: Capsule())
                 }
-                .help("Drag to another profile or Mac to \(!r.shared ? "share it and hand it off" : store.isMine(place.side) ? "hand it off" : "ask for it")")
+                .help(!r.shared ? String(localized: "Drag to another profile or Mac to share it and hand it off")
+                      : store.isMine(place.side) ? String(localized: "Drag to another profile or Mac to hand it off")
+                      : String(localized: "Drag to another profile or Mac to ask for it"))
             } else {
                 cell
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(place.mac) · \(place.name): \(captionText(s).isEmpty ? "not here" : captionText(s))")
+        .accessibilityLabel("\(place.mac) · \(place.name): \(captionText(s).isEmpty ? String(localized: "not here", comment: "VoiceOver, after Mac · profile: the project is not in this place") : captionText(s))")
         .dropDestination(for: String.self) { items, _ in
             guard items.first == r.name, store.canMove(r, to: place.side) else { return false }
             store.move(r, to: place.side); return true
@@ -376,11 +384,11 @@ struct PlaceCell: View {
 
     func captionText(_ s: CellState) -> String {
         switch s {
-        case .holds: return "has it"
-        case .coming: return "on its way"
-        case .copy: return "old copy"
-        case .only: return "only here"
-        case .cloud: return "on claude.ai"
+        case .holds: return String(localized: "has it", comment: "Projects grid cell caption, lower case: this place holds the project")
+        case .coming: return String(localized: "on its way", comment: "Projects grid cell caption, lower case: the project is being sent here")
+        case .copy: return String(localized: "old copy", comment: "Projects grid cell caption, lower case: a stale, locked copy is here")
+        case .only: return String(localized: "only here", comment: "Projects grid cell caption, lower case: the project exists only here")
+        case .cloud: return String(localized: "on claude.ai", comment: "Projects grid cell caption, lower case: the project lives on claude.ai")
         case .none: return ""
         }
     }
@@ -407,22 +415,22 @@ extension Store {
     /// One line on where a project is, from this Mac's point of view.
     func status(_ r: PRow) -> String {
         if let c = r.cloud {
-            return "On claude.ai in \(c). Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account."
+            return String(localized: "On claude.ai in \(c). Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account.", comment: "Project status; the placeholder is the profile")
         }
         guard r.shared else {
-            return isMine(r.side) ? "Only in \(placeLabel(r.side)). Drag its mark to another place to move it: it’s shared first, its folder copied to the shared drive and checked file by file."
-                                  : "Only in \(placeLabel(r.side)). It can be moved from \(place(r.side)?.mac ?? "that Mac")."
+            return isMine(r.side) ? String(localized: "Only in \(placeLabel(r.side)). Drag its mark to another place to move it: it’s shared first, its folder copied to the shared drive and checked file by file.")
+                                  : String(localized: "Only in \(placeLabel(r.side)). It can be moved from \(place(r.side)?.mac ?? String(localized: "that Mac")).")
         }
         guard let p = shared(r) else { return "" }
         let at = ago(p.last?.at)
         switch p.state {
-        case "held": return isMine(p.holder) ? "\(placeLabel(p.holder)) has it, since \(at). Drag its mark to another place to hand it off."
-                                             : "\(placeLabel(p.holder)) has it, since \(at). Drag its mark to a place on this Mac to ask for it."
-        case "sent": return "On its way to \(placeLabel(p.holder)), sent \(at)."
-        case "unreadable": return "Its newest ownership record is on the drive but hasn’t downloaded yet."
+        case "held": return isMine(p.holder) ? String(localized: "\(placeLabel(p.holder)) has it, since \(at). Drag its mark to another place to hand it off.", comment: "Project status: place, then a relative time such as “2 hours ago”")
+                                             : String(localized: "\(placeLabel(p.holder)) has it, since \(at). Drag its mark to a place on this Mac to ask for it.", comment: "Project status: place, then a relative time such as “2 hours ago”")
+        case "sent": return String(localized: "On its way to \(placeLabel(p.holder)), sent \(at).", comment: "Project status: place, then a relative time such as “2 hours ago”")
+        case "unreadable": return String(localized: "Its newest ownership record is on the drive but hasn’t downloaded yet.")
         default:
-            if let h = home(r) { return "Shared from \(placeLabel(h)). Drag its mark to another place to hand it off." }
-            return "No handoff recorded yet."
+            if let h = home(r) { return String(localized: "Shared from \(placeLabel(h)). Drag its mark to another place to hand it off.") }
+            return String(localized: "No handoff recorded yet.")
         }
     }
 }
@@ -435,7 +443,7 @@ extension Store {
     func share(_ project: String, as side: String, then: (() -> Void)? = nil) {
         guard let p = profile(forSide: side) else { return }
         let go = { (reopen: Bool) in
-            let job = Job(kind: "log", title: "Share \(project)")
+            let job = Job(kind: "log", title: String(localized: "Share \(project)", comment: "Title of the job that shares a project"))
             // with a next step, the log sheet would sit in front of it: show the log only alone
             if then == nil { self.logJob = job }
             self.run(job, self.profileArgs(side) + ["migrate", project]) { j in
@@ -445,11 +453,12 @@ extension Store {
         }
         guard p.open else { go(false); return }
         let a = NSAlert()
-        a.messageText = "Quit Claude (\(p.name)) to share “\(project)”?"
-        a.informativeText = "Sharing copies the project’s folder to the shared drive and switches the project to the copy, so either Mac can work on it. Claude has to be closed for the switch. It opens again when sharing is done."
-            + (then == nil ? "" : " Then you write the note for the handoff.")
-        a.addButton(withTitle: "Quit Claude and Share")
-        a.addButton(withTitle: "Cancel")
+        a.messageText = String(localized: "Quit Claude (\(p.name)) to share “\(project)”?", comment: "Alert title: profile, then project")
+        a.informativeText = then == nil
+            ? String(localized: "Sharing copies the project’s folder to the shared drive and switches the project to the copy, so either Mac can work on it. Claude has to be closed for the switch. It opens again when sharing is done.")
+            : String(localized: "Sharing copies the project’s folder to the shared drive and switches the project to the copy, so either Mac can work on it. Claude has to be closed for the switch. It opens again when sharing is done. Then you write the note for the handoff.")
+        a.addButton(withTitle: String(localized: "Quit Claude and Share"))
+        a.addButton(withTitle: String(localized: "Cancel"))
         let answer = { (r: NSApplication.ModalResponse) in
             if r == .alertFirstButtonReturn { self.app?.cli(["quit", p.id]) { go(true) } }
         }
@@ -469,7 +478,7 @@ extension Store {
     func useCloudName(_ project: String, _ cloud: String, as side: String) {
         guard let p = profile(forSide: side) else { return }
         let go = { (reopen: Bool) in
-            let job = Job(kind: "log", title: "Rename \(project)")
+            let job = Job(kind: "log", title: String(localized: "Rename \(project)", comment: "Title of the job that renames a project"))
             self.run(job, self.profileArgs(side) + ["names", "--fix", project]) { j in
                 if reopen, let now = self.profile(forSide: side) { self.app?.openDesktop(now) }
                 if j.code != 0 { self.logJob = j }
@@ -477,10 +486,10 @@ extension Store {
         }
         guard p.open else { go(false); return }
         let a = NSAlert()
-        a.messageText = "Quit Claude (\(p.name)) to rename “\(project)”?"
-        a.informativeText = "It’s called “\(cloud)” on claude.ai. Claude has to be closed to change the name it keeps on this Mac. It opens again when that’s done."
-        a.addButton(withTitle: "Quit Claude and Rename")
-        a.addButton(withTitle: "Cancel")
+        a.messageText = String(localized: "Quit Claude (\(p.name)) to rename “\(project)”?", comment: "Alert title: profile, then project")
+        a.informativeText = String(localized: "It’s called “\(cloud)” on claude.ai. Claude has to be closed to change the name it keeps on this Mac. It opens again when that’s done.")
+        a.addButton(withTitle: String(localized: "Quit Claude and Rename"))
+        a.addButton(withTitle: String(localized: "Cancel"))
         let answer = { (r: NSApplication.ModalResponse) in
             if r == .alertFirstButtonReturn { self.app?.cli(["quit", p.id]) { go(true) } }
         }
@@ -527,19 +536,19 @@ struct ProjectActions: View {
         let here = (r.cloud.map { c in store.places.filter { $0.name == c }.map(\.side) }
                     ?? (r.shared ? store.definers(r.name) : [r.side].compactMap { $0 })).filter(store.isMine)
         ForEach(here, id: \.self) { s in
-            Button(here.count > 1 ? "Open in Claude as \(store.place(s)?.name ?? s)" : "Open in Claude") {
+            Button(here.count > 1 ? String(localized: "Open in Claude as \(store.place(s)?.name ?? s)", comment: "Menu item: the placeholder is a profile") : String(localized: "Open in Claude")) {
                 if r.shared { store.openInClaude(r.name, as: s) }
                 else if let pr = store.profile(forSide: s) { store.app?.openDesktop(pr) }
             }
         }
         if let p {
-            Button("History…") { store.runLog("History of \(p.name)", ["log", p.name]) }
+            Button("History…") { store.runLog(String(localized: "History of \(p.name)", comment: "Title of a project's history log"), ["log", p.name]) }
             Button("Show in the Shared Drive") { store.showInFinder(p.name) }
             if let d = p.doc?.name, let root = store.ledger?.root {
                 Button("Open the Newest Brief") { NSWorkspace.shared.open(URL(fileURLWithPath: "\(root)/Projects/\(p.name)/\(d)")) }
             }
             ForEach(store.mySides.filter { store.heldHere($0).contains(p.name) }, id: \.self) { s in
-                Button("Unlock It for \(store.label(s))") { store.runLog("Unlock \(p.name)", store.profileArgs(s) + ["release", p.name]) }
+                Button("Unlock It for \(store.label(s))") { store.runLog(String(localized: "Unlock \(p.name)", comment: "Title of the job that unlocks a project"), store.profileArgs(s) + ["release", p.name]) }
             }
         }
     }
@@ -557,11 +566,13 @@ struct ProjectInspector: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(r.name).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                    Text(r.cloud != nil ? "On claude.ai" : r.shared ? "Shared" : "Only on \(store.place(r.side)?.mac ?? "one Mac")")
+                    Text(r.cloud != nil ? String(localized: "On claude.ai", comment: "Inspector badge: the project lives on claude.ai")
+                         : r.shared ? String(localized: "Shared", comment: "Inspector badge: the project is shared between Macs")
+                         : String(localized: "Only on \(store.place(r.side)?.mac ?? String(localized: "one Mac"))", comment: "Inspector badge: the Mac the project is on"))
                         .font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 2)
                         .background(Capsule().fill(Color.primary.opacity(0.08)))
                 }
-                section("Where it is") { miniGrid }
+                section(String(localized: "Where it is", comment: "Inspector section heading")) { miniGrid }
                 Text(store.status(r)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if let c = store.cloudName(r) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -583,12 +594,12 @@ struct ProjectInspector: View {
                     Text("“\(n)”").font(.callout).italic().fixedSize(horizontal: false, vertical: true)
                 }
                 if let h = p?.history, !h.isEmpty {
-                    section("History") {
+                    section(String(localized: "History", comment: "Inspector section heading")) {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(Array(h.suffix(6).reversed().enumerated()), id: \.offset) { _, e in
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(ago(e.at)).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
-                                    Text("\(verb(e.verb)) \(store.placeLabel(e.side))").fixedSize(horizontal: false, vertical: true)
+                                    Text(historyLine(e.verb, store.placeLabel(e.side))).fixedSize(horizontal: false, vertical: true)
                                 }.font(.caption)
                             }
                         }
@@ -600,12 +611,14 @@ struct ProjectInspector: View {
         }
     }
 
-    func verb(_ v: String) -> String {
+    /// One history line: who did what. Whole sentences, so a language can put the place
+    /// first; an unknown verb from a newer CLI shows as-is.
+    func historyLine(_ v: String, _ place: String) -> String {
         switch v {
-        case "handoff": return "Sent by"
-        case "claim", "pickup": return "Received by"
-        case "release": return "Unlocked by"
-        default: return v.prefix(1).uppercased() + v.dropFirst() + " ·"
+        case "handoff": return String(localized: "Sent by \(place)", comment: "Project history: the place that handed it off")
+        case "claim", "pickup": return String(localized: "Received by \(place)", comment: "Project history: the place that received it")
+        case "release": return String(localized: "Unlocked by \(place)", comment: "Project history: the place that unlocked it")
+        default: return v.prefix(1).uppercased() + v.dropFirst() + " · " + place
         }
     }
 

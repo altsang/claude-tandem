@@ -287,6 +287,7 @@ then run `./bin/tandem`, or put `bin/` on your `PATH`. You'll need `python3` wit
 | **[Command reference](docs/reference.md)** | every command and flag, the files Tandem keeps, environment variables, and [automation](docs/reference.md#automation): JSON, events, hooks, the app↔CLI table |
 | **[Handoffs, rethought](docs/design-handoffs-v2.md)** | why handoffs work the way they do since 1.1: intents, notifications, deferred receive, presence |
 | **[Troubleshooting](docs/troubleshooting.md)** | symptoms, causes and fixes — most of them silent failures found the hard way |
+| **[Localization](docs/localization.md)** | translating the app: what's translated (the app and docs, not the CLI), the string rules, adding a language |
 | **[Findings](docs/findings.md)** | the lab notebook: what was measured, when, and what turned out to be wrong |
 
 ---

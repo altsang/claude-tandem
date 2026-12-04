@@ -106,18 +106,22 @@ func tsDate(_ s: String?) -> Date? {
 
 func ago(_ s: String?) -> String {
     guard let d = tsDate(s) else { return "" }
-    if Date().timeIntervalSince(d) < 60 { return "just now" }
+    if Date().timeIntervalSince(d) < 60 { return String(localized: "just now") }
     let f = RelativeDateTimeFormatter()
     f.unitsStyle = .full
     return f.localizedString(for: d, relativeTo: Date())
 }
 
+/// "4 min ago", "3 hr. ago", "2 days ago" — the formatter does units and plurals in every
+/// language. Same steps as before: minutes under an hour, hours under two days, then days.
 func agoMinutes(_ m: Int?) -> String {
-    guard let m else { return "never" }
-    if m < 1 { return "just now" }
-    if m < 60 { return "\(m) min ago" }
-    if m < 60 * 48 { return "\(m / 60) h ago" }
-    return "\(m / 1440) days ago"
+    guard let m else { return String(localized: "never", comment: "A Mac was never seen") }
+    if m < 1 { return String(localized: "just now") }
+    let f = RelativeDateTimeFormatter()
+    f.unitsStyle = .short
+    var c = DateComponents()
+    if m < 60 { c.minute = -m } else if m < 60 * 48 { c.hour = -(m / 60) } else { c.day = -(m / 1440) }
+    return f.localizedString(from: c)
 }
 
 // MARK: the inbox
@@ -170,9 +174,15 @@ final class Job: ObservableObject, Identifiable {
     var waitingOnQuit: Bool { steps.values.contains { $0.state == "wait" } && ok }
 
     static let labels: [String: String] = [
-        "brief": "Brief", "prepare": "Files ready, manifest and memory snapshot", "event": "Ownership event",
-        "upload": "Uploaded to the drive", "files": "Every file verified (md5)", "define": "Project defined here",
-        "claim": "Claimed", "memory": "Memory merged", "unlock": "Lock lifted",
+        "brief": String(localized: "Brief", comment: "Handoff step: the handoff document"),
+        "prepare": String(localized: "Files ready, manifest and memory snapshot"),
+        "event": String(localized: "Ownership event"),
+        "upload": String(localized: "Uploaded to the drive"),
+        "files": String(localized: "Every file verified (md5)"),
+        "define": String(localized: "Project defined here"),
+        "claim": String(localized: "Claimed", comment: "Handoff step: this Mac took ownership of the project"),
+        "memory": String(localized: "Memory merged"),
+        "unlock": String(localized: "Lock lifted"),
     ]
 }
 
@@ -182,9 +192,9 @@ extension Store {
     func profile(forSide s: String) -> Profile? { profiles.first { app?.side($0) == s } }
     func isMine(_ side: String?) -> Bool { side.map { mySides.contains($0) } ?? false }
     func label(_ side: String) -> String {
-        if let p = profile(forSide: side) { return "\(p.name) on this Mac" }
+        if let p = profile(forSide: side) { return String(localized: "\(p.name) on this Mac") }
         for m in ledger?.machines ?? [] {
-            if let s = m.sides.first(where: { $0.side == side }), let n = s.name { return "\(n) on \(m.mac)" }
+            if let s = m.sides.first(where: { $0.side == side }), let n = s.name { return String(localized: "\(n) on \(m.mac)", comment: "A profile on another Mac: “Work on Ji-su”") }
         }
         return side
     }
@@ -275,12 +285,12 @@ extension Store {
             let p = item.project
             switch item.kind {
             case .arrival:
-                let from = item.other.map(label) ?? "the other side"
+                let from = item.other.map(label) ?? String(localized: "the other side", comment: "Arrived from …, when the sender is unknown")
                 if onArrival == "auto" {
                     startReceive(p.name, as: item.side)
                 } else if onArrival == "ask" {
-                    notifier.post(id: item.key, title: "\(p.name) arrived from \(from)",
-                                  body: "For \(label(item.side))" + (item.note.map { $0.isEmpty ? "" : " · \($0)" } ?? ""),
+                    notifier.post(id: item.key, title: String(localized: "\(p.name) arrived from \(from)"),
+                                  body: String(localized: "For \(label(item.side))", comment: "Who a handoff is for") + (item.note.map { $0.isEmpty ? "" : " · \($0)" } ?? ""),
                                   category: "ARRIVAL", info: ["project": p.name, "side": item.side])
                 }
             case .brief:
@@ -289,17 +299,18 @@ extension Store {
                     startSend(SendDraft(project: p.name, from: item.side, to: to, note: item.note ?? "",
                                         doc: item.doc ?? p.doc?.name, noDoc: false, hold: false))
                 } else {
-                    notifier.post(id: item.key, title: "Send \(p.name) to \(to.map(label) ?? item.other ?? "…")?",
-                                  body: "/handoff wrote \(p.intents.last?.doc ?? p.doc?.name ?? "a brief")" + (item.note.map { $0.isEmpty ? "" : " · \($0)" } ?? ""),
+                    notifier.post(id: item.key, title: String(localized: "Send \(p.name) to \(to.map(label) ?? item.other ?? "…")?"),
+                                  body: ((p.intents.last?.doc ?? p.doc?.name).map { String(localized: "/handoff wrote \($0)") }
+                                         ?? String(localized: "/handoff wrote a brief")) + (item.note.map { $0.isEmpty ? "" : " · \($0)" } ?? ""),
                                   category: "BRIEF", info: ["project": p.name, "side": item.side, "key": item.key])
                 }
             case .request:
-                notifier.post(id: item.key, title: "\(item.other.map(label) ?? "The other Mac") asks for \(p.name)",
-                              body: "Run /handoff in its Claude session, then send it — or send it without a brief.",
+                notifier.post(id: item.key, title: String(localized: "\(item.other.map(label) ?? String(localized: "The other Mac")) asks for \(p.name)"),
+                              body: String(localized: "Run /handoff in its Claude session, then send it — or send it without a brief."),
                               category: "REQUEST", info: ["project": p.name, "side": item.side, "to": item.other ?? ""])
             case .delivered:
-                notifier.post(id: item.key, title: "\(p.name) was received",
-                              body: "\(label(item.other ?? "")) verified every file and holds it now.", category: "INFO", info: [:])
+                notifier.post(id: item.key, title: String(localized: "\(p.name) was received"),
+                              body: String(localized: "\(label(item.other ?? "")) verified every file and holds it now."), category: "INFO", info: [:])
             case .settling:
                 break
             }
@@ -398,17 +409,17 @@ extension Store {
 
     func startReceive(_ project: String, as side: String) {
         guard !running("receive", project) else { return }
-        run(Job(kind: "receive", title: "Receive \(project) as \(label(side))", project: project, side: side),
+        run(Job(kind: "receive", title: String(localized: "Receive \(project) as \(label(side))"), project: project, side: side),
             profileArgs(side) + ["receive", project, "--defer", "--timeout", "900"]) { job in
             if job.ok {
                 let later = job.waitingOnQuit
-                self.notifier.post(id: "recv:\(project):\(job.id)", title: "\(project) is here",
-                                   body: later ? "Verified and claimed. It finishes setting up when Claude (\(self.profile(forSide: side)?.name ?? side)) quits."
-                                               : "Verified and claimed. Open it in Claude — the brief goes on the clipboard.",
+                self.notifier.post(id: "recv:\(project):\(job.id)", title: String(localized: "\(project) is here"),
+                                   body: later ? String(localized: "Verified and claimed. It finishes setting up when Claude (\(self.profile(forSide: side)?.name ?? side)) quits.")
+                                               : String(localized: "Verified and claimed. Open it in Claude — the brief goes on the clipboard."),
                                    category: "RECEIVED", info: ["project": project, "side": side])
             } else {
-                self.notifier.post(id: "recvfail:\(project):\(job.id)", title: "\(project) didn’t arrive",
-                                   body: job.log.split(separator: "\n").first { $0.hasPrefix("error") }.map(String.init) ?? "See Claude Tandem › Handoffs.",
+                self.notifier.post(id: "recvfail:\(project):\(job.id)", title: String(localized: "\(project) didn’t arrive"),
+                                   body: job.log.split(separator: "\n").first { $0.hasPrefix("error") }.map(String.init) ?? String(localized: "See Claude Tandem › Handoffs."),
                                    category: "INFO", info: [:])
             }
         }
@@ -420,17 +431,17 @@ extension Store {
         if !d.note.isEmpty { args += ["--note", d.note] }
         if d.noDoc { args.append("--no-doc") } else if let doc = d.doc { args += ["--doc", doc] }
         if d.hold { args.append("--hold") }
-        run(Job(kind: "send", title: "Hand off \(d.project) → \(label(d.to))", project: d.project, side: d.from), args) { job in
+        run(Job(kind: "send", title: String(localized: "Hand off \(d.project) → \(label(d.to))"), project: d.project, side: d.from), args) { job in
             self.notifier.post(id: "sent:\(d.project):\(job.id)",
-                               title: job.ok ? "\(d.project) is on its way to \(self.label(d.to))" : "\(d.project) wasn’t sent",
-                               body: job.ok ? "Every file is uploaded. You’ll hear when it’s received."
-                                            : (job.log.split(separator: "\n").first { $0.hasPrefix("error") }.map(String.init) ?? "See Claude Tandem › Handoffs."),
+                               title: job.ok ? String(localized: "\(d.project) is on its way to \(self.label(d.to))") : String(localized: "\(d.project) wasn’t sent"),
+                               body: job.ok ? String(localized: "Every file is uploaded. You’ll hear when it’s received.")
+                                            : (job.log.split(separator: "\n").first { $0.hasPrefix("error") }.map(String.init) ?? String(localized: "See Claude Tandem › Handoffs.")),
                                category: "INFO", info: [:])
         }
     }
 
     func startSettle(_ project: String, as side: String, then: ((Job) -> Void)? = nil) {
-        run(Job(kind: "settle", title: "Finish setting up \(project) for \(label(side))", project: project, side: side),
+        run(Job(kind: "settle", title: String(localized: "Finish setting up \(project) for \(label(side))"), project: project, side: side),
             profileArgs(side) + ["settle", project], then: then)
     }
 
@@ -448,7 +459,7 @@ extension Store {
     }
 
     func ask(_ project: String, as side: String) {
-        run(Job(kind: "ask", title: "Ask for \(project) as \(label(side))", project: project, side: side),
+        run(Job(kind: "ask", title: String(localized: "Ask for \(project) as \(label(side))"), project: project, side: side),
             profileArgs(side) + ["ask", project])
     }
 
@@ -478,7 +489,7 @@ extension Store {
         let tandem = app.tandem, path = app.path
         DispatchQueue.global(qos: .userInitiated).async {
             let r = runProcess("/bin/bash", [tandem, "config", "set", key, value], path: path)
-            DispatchQueue.main.async { if r.code != 0 { app.alert("Couldn’t change that setting", r.err) }; self.loadConfig() }
+            DispatchQueue.main.async { if r.code != 0 { app.alert(String(localized: "Couldn’t change that setting"), r.err) }; self.loadConfig() }
         }
     }
 
@@ -500,9 +511,9 @@ extension Store {
                 // this the button only brought Claude forward, and with no brief it looked
                 // like nothing happened.
                 self.notifier.post(id: "open:\(project):\(Date().timeIntervalSince1970)",
-                                   title: "\(project) is in Claude (\(p.name))",
-                                   body: copied ? "Open it from Projects in Claude’s sidebar, start a task, and paste: the brief is on the clipboard."
-                                                : "Open it from Projects in Claude’s sidebar. No brief came with it, so start a task as usual.",
+                                   title: String(localized: "\(project) is in Claude (\(p.name))"),
+                                   body: copied ? String(localized: "Open it from Projects in Claude’s sidebar, start a task, and paste: the brief is on the clipboard.")
+                                                : String(localized: "Open it from Projects in Claude’s sidebar. No brief came with it, so start a task as usual."),
                                    category: "INFO", info: [:])
             }
         }
@@ -540,17 +551,17 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     func setup() {
         let c = UNUserNotificationCenter.current()
         c.delegate = self
-        let open = UNNotificationAction(identifier: "SHOW", title: "Show", options: [.foreground])
+        let open = UNNotificationAction(identifier: "SHOW", title: String(localized: "Show", comment: "Notification button: show the handoff in Claude Tandem"), options: [.foreground])
         c.setNotificationCategories([
             UNNotificationCategory(identifier: "ARRIVAL", actions: [
-                UNNotificationAction(identifier: "RECEIVE", title: "Receive", options: []), open], intentIdentifiers: []),
+                UNNotificationAction(identifier: "RECEIVE", title: String(localized: "Receive", comment: "Notification button: receive the project that arrived"), options: []), open], intentIdentifiers: []),
             UNNotificationCategory(identifier: "BRIEF", actions: [
-                UNNotificationAction(identifier: "SEND", title: "Send…", options: [.foreground])], intentIdentifiers: []),
+                UNNotificationAction(identifier: "SEND", title: String(localized: "Send…", comment: "Notification button: send the project"), options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: "REQUEST", actions: [
-                UNNotificationAction(identifier: "COPY", title: "Copy /handoff", options: []),
-                UNNotificationAction(identifier: "SEND", title: "Send…", options: [.foreground])], intentIdentifiers: []),
+                UNNotificationAction(identifier: "COPY", title: String(localized: "Copy /handoff"), options: []),
+                UNNotificationAction(identifier: "SEND", title: String(localized: "Send…", comment: "Notification button: send the project"), options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: "RECEIVED", actions: [
-                UNNotificationAction(identifier: "OPEN", title: "Open in Claude", options: [.foreground])], intentIdentifiers: []),
+                UNNotificationAction(identifier: "OPEN", title: String(localized: "Open in Claude"), options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: "INFO", actions: [], intentIdentifiers: []),
         ])
         c.requestAuthorization(options: [.alert, .sound]) { ok, _ in DispatchQueue.main.async { self.allowed = ok } }
@@ -617,9 +628,9 @@ struct HandoffsView: View {
 
     /// "1 waiting", in the title bar.
     var subtitle: String {
-        guard store.ledger != nil else { return "Reading the shared drive…" }
+        guard store.ledger != nil else { return String(localized: "Reading the shared drive…") }
         let n = store.inbox.filter { $0.kind != .settling }.count
-        return n == 0 ? "Nothing waiting" : "\(n) waiting"
+        return n == 0 ? String(localized: "Nothing waiting") : String(localized: "\(n) waiting")
     }
 
     @ViewBuilder var waiting: some View {
@@ -651,9 +662,9 @@ struct HandoffsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).fontWeight(.semibold)
                         let old = tsDate(p.last?.at).map { Date().timeIntervalSince($0) > 2 * 86400 } ?? false
-                        Text("Sent to \(store.label(p.holder ?? "")) \(ago(p.last?.at)) — " + (old
-                             ? "never received there. If it was worked on over there without a receive, run tandem receive on that Mac to record it."
-                             : "waiting for it to be received there"))
+                        let to = store.label(p.holder ?? ""), when = ago(p.last?.at)
+                        Text(old ? String(localized: "Sent to \(to) \(when) — never received there. If it was worked on over there without a receive, run tandem receive on that Mac to record it.")
+                                 : String(localized: "Sent to \(to) \(when) — waiting for it to be received there"))
                             .font(.callout).foregroundStyle(old ? .orange : .secondary).fixedSize(horizontal: false, vertical: true)
                         if let m = otherMac(p.holder), !m.online {
                             Text(m.silent == true ? "\(m.mac) doesn’t publish its status, so Tandem can’t tell whether it’s awake."
@@ -712,27 +723,34 @@ struct InboxRow: View {
     var title: String {
         let p = item.project.name
         switch item.kind {
-        case .arrival: return "\(p) — from \(store.label(item.other ?? "?"))"
-        case .brief: return "\(p) — brief ready to send"
-        case .request: return "\(store.label(item.other ?? "?")) asks for \(p)"
-        case .settling: return "\(p) — almost done"
-        case .delivered: return "\(p) — received by \(store.label(item.other ?? "?"))"
+        case .arrival: return String(localized: "\(p) — from \(store.label(item.other ?? "?"))")
+        case .brief: return String(localized: "\(p) — brief ready to send")
+        case .request: return String(localized: "\(store.label(item.other ?? "?")) asks for \(p)")
+        case .settling: return String(localized: "\(p) — almost done")
+        case .delivered: return String(localized: "\(p) — received by \(store.label(item.other ?? "?"))")
         }
     }
     var subtitle: String {
         switch item.kind {
         case .arrival:
-            return "For \(store.label(item.side)) · sent \(ago(item.at))" + (item.project.last?.doc.map { $0.isEmpty ? "" : " · brief \($0)" } ?? "")
+            return String(localized: "For \(store.label(item.side)) · sent \(ago(item.at))")
+                + (item.project.last?.doc.map { $0.isEmpty ? "" : " · " + String(localized: "brief \($0)", comment: "The handoff document's file name") } ?? "")
         case .brief:
-            let to = item.to.map(store.label) ?? item.other.map { "“\($0)” (pick who it goes to)" } ?? "—"
-            return "/handoff wrote \(item.doc ?? item.project.doc?.name ?? "a brief") \(ago(item.at)) · to \(to)"
+            let to = item.to.map(store.label) ?? item.other.map { String(localized: "“\($0)” (pick who it goes to)") } ?? "—"
+            let when = ago(item.at)
+            if let doc = item.doc ?? item.project.doc?.name { return String(localized: "/handoff wrote \(doc) \(when) · to \(to)") }
+            return String(localized: "/handoff wrote a brief \(when) · to \(to)")
         case .request:
-            return "\(store.label(item.side)) holds it · asked \(ago(item.at)). Run /handoff in its Claude session, then send it."
+            return String(localized: "\(store.label(item.side)) holds it · asked \(ago(item.at)). Run /handoff in its Claude session, then send it.")
         case .settling:
             let name = store.profile(forSide: item.side)?.name ?? item.side
-            return "Received and claimed. Still to do for \(name) once its Claude quits: \(item.note ?? "")."
+            // The note is the CLI's step ids ("define, memory"): show the app's own step names.
+            let steps = (item.note ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }.map { Job.labels[$0] ?? $0 }
+            let todo = ListFormatter.localizedString(byJoining: steps)
+            return String(localized: "Received and claimed. Still to do for \(name) once its Claude quits: \(todo).")
         case .delivered:
-            return "Received \(ago(item.at))"
+            return String(localized: "Received \(ago(item.at))", comment: "When a project was received: “Received 2 hours ago”")
         }
     }
 
@@ -826,9 +844,11 @@ struct JobRow: View {
         switch s { case "done": return .green; case "fail": return .red; case "wait": return .orange; default: return .secondary }
     }
     func detail(_ name: String, _ s: StepState) -> String {
-        if s.state == "wait" && ["define", "memory", "unlock"].contains(name) { return "— when Claude quits" }
-        if s.state == "wait" && name == "event" { return "— waiting for it to arrive" }
-        if s.state == "skip" { return !s.detail.isEmpty ? "— \(s.detail)" : (name == "brief" ? "— none" : "— not needed") }
+        if s.state == "wait" && ["define", "memory", "unlock"].contains(name) { return "— " + String(localized: "when Claude quits", comment: "A handoff step that runs once Claude quits") }
+        if s.state == "wait" && name == "event" { return "— " + String(localized: "waiting for it to arrive") }
+        // Details are data (a name, a date, a file) except these codes, which the app words itself.
+        if s.detail == "no-upload-state" { return "— " + String(localized: "this drive does not report upload state") }
+        if s.state == "skip" { return !s.detail.isEmpty ? "— \(s.detail)" : "— " + (name == "brief" ? String(localized: "none", comment: "No handoff document came") : String(localized: "not needed", comment: "A handoff step that was skipped")) }
         return s.detail.isEmpty ? "" : "— \(s.detail)"
     }
 }
@@ -843,7 +863,7 @@ struct MacsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 4) {
                     Text("Each Mac running Tandem publishes a card every few minutes.").foregroundStyle(.secondary)
-                    InfoButton(text: "A card holds the Mac’s profiles, their accounts, and what each one holds. It travels on the shared drive, so it is 1–3 minutes old at best. A Mac whose newest card hasn’t downloaded yet keeps showing its last one.")
+                    InfoButton(text: String(localized: "A card holds the Mac’s profiles, their accounts, and what each one holds. It travels on the shared drive, so it is 1–3 minutes old at best. A Mac whose newest card hasn’t downloaded yet keeps showing its last one."))
                 }
                 if let l = store.ledger {
                     ForEach(l.machines) { m in MacCard(store: store, m: m) }
@@ -859,10 +879,11 @@ struct MacsView: View {
     }
 
     var subtitle: String {
-        guard let l = store.ledger else { return "Reading the shared drive…" }
+        guard let l = store.ledger else { return String(localized: "Reading the shared drive…") }
         let others = l.machines.filter { $0.this != true }
         let up = others.filter { $0.online }.count
-        return others.isEmpty ? "This Mac only" : "\(l.machines.count) Macs · \(up + 1) online"
+        return others.isEmpty ? String(localized: "This Mac only")
+                              : String(localized: "\(l.machines.count) Macs") + " · " + String(localized: "\(up + 1) online", comment: "How many Macs are online")
     }
 }
 
@@ -871,7 +892,8 @@ struct CheckNowButton: View {
     @ObservedObject var store: Store
     var body: some View {
         Button { store.refreshLedger() } label: { Label("Check Now", systemImage: "arrow.clockwise") }
-            .help(store.ledgerAt.map { "Check the shared drive now (⌘R) — last checked \(agoMinutes(Int(Date().timeIntervalSince($0) / 60)))" } ?? "Check the shared drive now (⌘R)")
+            .help(store.ledgerAt.map { String(localized: "Check the shared drive now (⌘R) — last checked \(agoMinutes(Int(Date().timeIntervalSince($0) / 60)))") }
+                  ?? String(localized: "Check the shared drive now (⌘R)"))
     }
 }
 
@@ -905,9 +927,9 @@ struct MacCard: View {
     }
 
     var status: String {
-        if m.this == true { return "This Mac" }
-        if m.silent == true { return "No card" }
-        return m.online ? "Online · seen \(agoMinutes(m.ageMinutes))" : "Asleep or off · last seen \(agoMinutes(m.ageMinutes))"
+        if m.this == true { return String(localized: "This Mac", comment: "The Mac this app is running on") }
+        if m.silent == true { return String(localized: "No card", comment: "A Mac that publishes no status card") }
+        return m.online ? String(localized: "Online · seen \(agoMinutes(m.ageMinutes))") : String(localized: "Asleep or off · last seen \(agoMinutes(m.ageMinutes))")
     }
     var dot: Color { m.this == true || m.online ? .green : (m.silent == true ? .gray : .orange) }
 
@@ -933,7 +955,7 @@ struct MacCard: View {
                                 }
                             }
                         } else {
-                            Text(d.state == "idle" ? "In sync" : (d.state ?? "?"))
+                            Text(d.state == "idle" ? String(localized: "In sync") : (d.state ?? "?"))   // other states are brctl's own words
                         }
                     }
                 }
@@ -955,13 +977,13 @@ struct MacCard: View {
                 }
                 if let e = s.email { Text([e, s.plan?.capitalized].compactMap { $0 }.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary) }
                 let held = holds.filter { $0.state == "held" }.map(\.name)
-                Text(held.isEmpty ? "Holds no shared project" : "Holds " + held.joined(separator: ", "))
+                Text(held.isEmpty ? String(localized: "Holds no shared project") : String(localized: "Holds \(held.joined(separator: ", "))", comment: "A profile holds these projects: “Holds Taxes, Novel”"))
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
                 if !coming.isEmpty {
-                    Text("On its way here: " + coming.map(\.name).joined(separator: ", ")).font(.callout).foregroundStyle(.blue)
+                    Text(String(localized: "On its way here: \(coming.map(\.name).joined(separator: ", "))")).font(.callout).foregroundStyle(.blue)
                 }
                 if let n = s.projects?.count, n > 0 {
-                    Text("\(n) project\(n == 1 ? "" : "s") defined in its Claude").font(.caption).foregroundStyle(.secondary)
+                    Text("\(n) projects defined in its Claude")   // plural rule in Localizable.stringsdict.font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -1035,7 +1057,8 @@ struct SendSheet: View {
     func targetLabel(_ t: String) -> String {
         let mac = t.split(separator: "@").first.map(String.init) ?? t
         let m = store.ledger?.machines.first { $0.mac == mac }
-        let state = m?.this == true ? "" : (m?.silent == true ? " · status unknown" : (m?.online == true ? " · online" : " · asleep"))
+        let state = m?.this == true ? "" : " · " + (m?.silent == true ? String(localized: "status unknown", comment: "A Mac's status")
+                                                    : (m?.online == true ? String(localized: "online", comment: "A Mac's status") : String(localized: "asleep", comment: "A Mac's status")))
         let email = m?.sides.first { $0.side == t }?.email.map { " (\($0))" } ?? ""
         return store.label(t) + email + state
     }

@@ -1478,7 +1478,8 @@ PY
   echo "verifying the upload (this is what 'staged' never proved):"
   step upload start
   local up=0; wait_uploaded "$name" "$timeout" || up=$?
-  case "$up" in 0) step upload done;; 2) step upload skip "this drive does not report upload state";; *) step upload fail;; esac
+  # Step details are data or a code; only the app reads them, and it words codes itself.
+  case "$up" in 0) step upload done;; 2) step upload skip no-upload-state;; *) step upload fail;; esac
   [ "$up" = 1 ] && die "the upload did not finish — do NOT edit '$name' here.
      Re-run 'tandem send' when the network settles; the event is already recorded."
 

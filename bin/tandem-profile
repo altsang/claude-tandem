@@ -642,7 +642,7 @@ cmd_menubar(){
   # A Homebrew upgrade can leave main.swift older than the built app, so a new version rebuilds too.
   local ver; ver="$(cat "$HERE/../VERSION" 2>/dev/null || echo 1.0)"
   [ -f "$app/Contents/Info.plist" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2>/dev/null)" != "$ver" ] && force=1
-  for f in "$srcdir"/*.swift; do [ "$f" -nt "$bin" ] && newer=1; done
+  for f in "$srcdir"/*.swift "$srcdir"/Resources/*.lproj/*; do [ -e "$f" ] && [ "$f" -nt "$bin" ] && newer=1; done
   if [ "$force" = 1 ] || [ ! -x "$bin" ] || [ "$newer" = 1 ] || [ "${BASH_SOURCE[0]}" -nt "$bin" ]; then
     pkill -x ClaudeTandem 2>/dev/null; sleep 0.5
     rm -rf "$app"   # exact path: our own generated bundle
@@ -663,6 +663,17 @@ cmd_menubar(){
         -c "Add :UserPATH string $PATH" \
         -c "Add :NSAppleEventsUsageDescription string 'Claude Tandem opens Claude Code and handoffs in a new Ghostty window.'" \
         "$plist" >/dev/null
+    # Translations: one <lang>.lproj per language, English generated from the source
+    # (tools/l10n.py). CFBundleLocalizations is what macOS matches the user's
+    # languages against, so it lists exactly the folders that shipped.
+    local lp lang
+    $pb -c "Add :CFBundleDevelopmentRegion string en" -c "Add :CFBundleLocalizations array" "$plist" >/dev/null
+    for lp in "$srcdir"/Resources/*.lproj; do
+      [ -d "$lp" ] || continue
+      lang="$(basename "$lp" .lproj)"
+      cp -R "$lp" "$app/Contents/Resources/" || die "could not copy the $lang translation into the app"
+      $pb -c "Add :CFBundleLocalizations: string $lang" "$plist" >/dev/null
+    done
     # The app icon: the logo on a cream tile, drawn by the app itself, packed by iconutil.
     local iset; iset="$(mktemp -d)/AppIcon.iconset"
     if "$bin" --write-iconset "$iset" && iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$iset" 2>/dev/null; then
