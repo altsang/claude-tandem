@@ -1025,7 +1025,21 @@ find_definition(){
   echo "$src"
 }
 
+# Claude's data folders aren't a documented interface, so a Claude update can move what Tandem
+# writes. After an update, `tandem profile doctor` checks that it is all still where Tandem
+# expects and records the version it passed for (checked-version). Opening a profile already
+# waits on that; so does everything here that writes Claude's data, receive included. Quiet
+# when this version has passed before; the doctor runs only once per Claude update.
+CLAUDE_INFO="/Applications/Claude.app/Contents/Info.plist"
+require_claude_checked(){
+  local v; v="$(defaults read "$CLAUDE_INFO" CFBundleShortVersionString 2>/dev/null)" || return 0  # no Claude.app: nothing of its to write
+  [ "$(cat "$CONFDIR/checked-version" 2>/dev/null)" = "$v" ] && return 0
+  "$HERE/bin/tandem-profile" doctor >/dev/null 2>&1 && return 0
+  die "Claude.app $v changed something Tandem relies on, so nothing was changed.
+     Run 'tandem doctor' to see what moved."
+}
 require_claude_quit(){
+  require_claude_checked
   if claude_running; then
     die "Claude is running. Quit it first — a live app rewrites spaces.json from memory
      and will silently discard this change."
@@ -1535,6 +1549,9 @@ cmd_receive(){
     esac
   done
   [ -n "$name" ] || die "usage: tandem receive <Project> [--defer] [--timeout SECONDS]"
+  # Before anything is claimed: a receive defines the project and merges memory into Claude's
+  # data, and stopping halfway would leave it claimed but not set up.
+  require_claude_checked
   take_lock "project-$name"
   local e; e="$(engine)" || exit 1
   need_profile_engine "$e"

@@ -98,6 +98,53 @@ sys.exit(0 if n==["New","Existing"] else 1)' "$SPACES"
 check "good export: a backup was made"                 bash -c 'ls "$1".bak-* >/dev/null 2>&1' _ "$SPACES"
 check "good export: no temp file left behind"          no_tmp
 
+
+# ── 4. require_claude_checked: nothing writes Claude's data after an unchecked update ─
+echo
+echo "require_claude_checked (bin/tandem)"
+eval "$(extract "$REPO/bin/tandem" require_claude_checked)"
+CONFDIR="$TMP/k/conf" HERE="$TMP/k/here" CLAUDE_INFO="$TMP/k/Info.plist"
+mkdir -p "$CONFDIR" "$HERE/bin"; : > "$CLAUDE_INFO"
+VER="18.1" DOCTOR_RC=0
+defaults(){ [ -f "$2" ] || return 1; echo "$VER"; }   # like the real one: fails on a missing file
+export DOCTOR_LOG="$TMP/k/doctor.log"
+cat > "$HERE/bin/tandem-profile" <<'SH'
+#!/bin/bash
+# stands in for `tandem-profile doctor`: logs the call, stamps on success like the real one
+echo "$1" >> "$DOCTOR_LOG"
+[ "$DOCTOR_RC" = 0 ] && echo "$VER" > "$CONFDIR/checked-version"
+exit "$DOCTOR_RC"
+SH
+chmod +x "$HERE/bin/tandem-profile"; export VER DOCTOR_RC CONFDIR
+runs(){ if [ -f "$DOCTOR_LOG" ]; then wc -l < "$DOCTOR_LOG" | tr -d ' '; else echo 0; fi; }
+
+echo "18.1" > "$CONFDIR/checked-version"; rm -f "$DOCTOR_LOG"
+VER="18.1"; export VER
+out="$( (require_claude_checked) 2>&1 )"; rc=$?
+check "version already checked: passes"                [ "$rc" -eq 0 ]
+check "version already checked: doctor not run"        [ "$(runs)" = 0 ]
+
+VER="18.2" DOCTOR_RC=0; export VER DOCTOR_RC
+out="$( (require_claude_checked) 2>&1 )"; rc=$?
+check "Claude updated, doctor passes: goes on"         [ "$rc" -eq 0 ]
+check "Claude updated, doctor passes: ran doctor"      [ "$(runs)" = 1 ]
+check "Claude updated, doctor passes: version stamped" [ "$(cat "$CONFDIR/checked-version")" = 18.2 ]
+
+VER="18.3" DOCTOR_RC=1; export VER DOCTOR_RC
+out="$( (require_claude_checked; echo REACHED) 2>&1 )"; rc=$?
+check "Claude updated, doctor fails: stops"            [ "$rc" -ne 0 ]
+check "Claude updated, doctor fails: nothing after it" bash -c '! grep -q REACHED <<<"$1"' _ "$out"
+check "Claude updated, doctor fails: says to run it"   bash -c 'grep -q "tandem doctor" <<<"$1"' _ "$out"
+check "Claude updated, doctor fails: not stamped"      [ "$(cat "$CONFDIR/checked-version")" = 18.2 ]
+
+out="$( (CLAUDE_INFO="$TMP/k/missing"; require_claude_checked) 2>&1 )"; rc=$?
+check "no Claude.app: nothing to check, goes on"       [ "$rc" -eq 0 ]
+
+check "receive checks before it claims anything"       bash -c '
+awk "/^cmd_receive\\(\\)\\{/{on=1} on&&/require_claude_checked/{print \"c\"; exit} on&&/take_lock|pickup/{print \"x\"; exit}" "$1" | grep -qx c' _ "$REPO/bin/tandem"
+check "every write to the projects list checks first"  bash -c '
+awk "/^require_claude_quit\\(\\)\\{/{on=1} on&&/require_claude_checked/{f=1} on&&/^}\$/{exit} END{exit !f}" "$1"' _ "$REPO/bin/tandem"
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
