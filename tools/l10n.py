@@ -83,7 +83,7 @@ def extract():
                     k = e["key"]
                     if not re.search(r'[A-Za-z]', re.sub(r'%(\d+\$)?(ll|l)?[@dlf]', "", k)):
                         continue   # "%@", "·", "→": nothing to translate
-                    keys.setdefault(k, set()).add(f'{src}:{e["location"]["startingLine"]}')
+                    keys.setdefault(k, set()).add(src)   # no line numbers: they'd churn on every edit
     finally:
         shutil.rmtree(tmp)
     os.makedirs(os.path.dirname(EN), exist_ok=True)
