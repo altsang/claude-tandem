@@ -299,22 +299,25 @@ PY
 # split on whitespace — sees it without a change.
 runtime_app(){ echo "$CONFDIR/runtimes/$1/Claude.app"; }
 dock_icon_on(){ [ -f "$(config_dir "$1")/.profile-dock-icon" ]; }
-# Built, from the Claude.app installed now, and still wearing its badge. The badge is the
-# copy's custom icon, an Icon\r file in the bundle. Claude's updater, running inside a profile's
-# copy, updates that copy in place and drops the file: the version then matches Claude.app,
-# but the copy shows plain Claude (Ji-su, 2026-12-02, finding 38). Once a copy has run, App
-# Management lets nothing but Claude's updater write inside it, so a lost badge can't be put
-# back: the copy is rebuilt instead.
+# A copy's version, and whether version $1 is at least $2 (Claude's are dotted numbers).
+runtime_version(){ defaults read "$(runtime_app "$1")/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null; }
+version_ge(){ [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+# Built, at least as new as the Claude.app installed now, and still wearing its badge. The badge
+# is the copy's custom icon, an Icon\r file in the bundle. Claude's updater, running inside a
+# profile's copy, updates that copy in place and drops the file (Ji-su, 2026-12-02, finding 38).
+# It also often updates the copy before Claude.app itself, so a copy newer than Claude.app is
+# current. Counting only an equal version as current, desktop rebuilt every self-updated copy from
+# the older Claude.app; the downgraded copy updated itself again and relaunched, and Junipera
+# restarted several times a day (Madoka, 2026-12-05 to 12-10, finding 40).
 runtime_current(){
-  local app; app="$(runtime_app "$1")"
-  [ -d "$app" ] && [ -f "$app/Icon"$'\r' ] \
-    && [ "$(defaults read "$app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)" = "$(app_version)" ]
+  local app v; app="$(runtime_app "$1")"; v="$(runtime_version "$1")"
+  [ -d "$app" ] && [ -f "$app/Icon"$'\r' ] && [ -n "$v" ] && version_ge "$v" "$(app_version)"
 }
-# setIconForFile reports failure by returning false, not by exit status.
-set_runtime_icon(){   # <id> <icon file>
-  local app; app="$(runtime_app "$1")"
-  [ "$(osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$2'), '$app', 0)" 2>/dev/null)" = true ] \
-    && [ -f "$app/Icon"$'\r' ]
+# setIconForFile reports failure by returning false, not by exit status. Only on a bundle that
+# hasn't run yet: once one has, App Management may refuse writes inside it (finding 38).
+set_bundle_icon(){   # <bundle> <icon file>
+  [ "$(osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$2'), '$1', 0)" 2>/dev/null)" = true ] \
+    && [ -f "$1/Icon"$'\r' ]
 }
 # Anything running from this profile's copy, with or without its profile — its main
 # process or a helper under Contents/Frameworks. Rebuilding then would delete the bundle
@@ -343,13 +346,20 @@ stray_pids(){
     }'
 }
 make_runtime(){   # <id> <icon file>
-  local p="$1" icon="$2" app; app="$(runtime_app "$p")"
+  local p="$1" icon="$2" app src new; app="$(runtime_app "$p")"
   case "$app" in *" "*) echo "  - dock icon: '$app' has a space in it; skipped"; return 1;; esac
   if desktop_running "$p" || runtime_busy "$p"; then echo "  - dock icon: '$(label "$p")' is open — it takes effect after you quit and reopen it"; return 1; fi
-  rm -rf "$app"; mkdir -p "$(dirname "$app")"   # exact path: our own clone
-  cp -Rc "$CLAUDE_APP" "$app" 2>/dev/null || cp -R "$CLAUDE_APP" "$app" || return 1   # -c: APFS clone
-  set_runtime_icon "$p" "$icon" || { echo "  - dock icon: could not set the icon"; return 1; }
-  codesign --verify "$app" 2>/dev/null || { rm -rf "$app"; echo "  - dock icon: the copy failed its signature check, so it was removed"; return 1; }
+  # From whichever is newer: never put an older Claude in place of one its updater installed
+  # (finding 40). A fresh clone of a copy that has run takes an icon; the copy itself may not.
+  src="$CLAUDE_APP"
+  [ -d "$app" ] && [ -n "$(runtime_version "$p")" ] && ! version_ge "$(app_version)" "$(runtime_version "$p")" && src="$app"
+  # Built beside the old copy and swapped in once it checks out, so a failure keeps the old one.
+  new="$(dirname "$app")/Claude-new.app"; rm -rf "$new"; mkdir -p "$(dirname "$app")"   # exact paths: our own clones
+  cp -Rc "$src" "$new" 2>/dev/null || cp -R "$src" "$new" || { rm -rf "$new"; return 1; }   # -c: APFS clone
+  rm -f "$new/Icon"$'\r'
+  set_bundle_icon "$new" "$icon" || { rm -rf "$new"; echo "  - dock icon: could not set the icon"; return 1; }
+  codesign --verify "$new" 2>/dev/null || { rm -rf "$new"; echo "  - dock icon: the copy failed its signature check, so the old one was kept"; return 1; }
+  rm -rf "$app" && mv "$new" "$app"
 }
 remove_runtime(){ local d; d="$(dirname "$(runtime_app "$1")")"; [ -d "$d" ] && rm -rf "$d"; return 0; }
 

@@ -145,6 +145,49 @@ awk "/^cmd_receive\\(\\)\\{/{on=1} on&&/require_claude_checked/{print \"c\"; exi
 check "every write to the projects list checks first"  bash -c '
 awk "/^require_claude_quit\\(\\)\\{/{on=1} on&&/require_claude_checked/{f=1} on&&/^}\$/{exit} END{exit !f}" "$1"' _ "$REPO/bin/tandem"
 
+
+# ── 5. a profile's Dock copy: never downgraded below what Claude's updater put in it ──
+echo
+echo "runtime_current / make_runtime (bin/tandem-profile)"
+for f in runtime_app runtime_version version_ge runtime_current make_runtime; do eval "$(extract "$REPO/bin/tandem-profile" $f)"; done
+CONFDIR="$TMP/r/conf" CLAUDE_APP="$TMP/r/Applications/Claude.app" ICON="$TMP/r/icon.icns"
+fake_app(){  # fake_app <bundle> <version>
+  mkdir -p "$1/Contents"; printf '%s' "$2" > "$1/Contents/version"
+}
+defaults(){ cat "${2%/Info.plist}/version" 2>/dev/null; }   # reads what fake_app wrote
+app_version(){ defaults read "$CLAUDE_APP/Contents/Info.plist" CFBundleShortVersionString; }
+set_bundle_icon(){ : > "$1/Icon"$'\r'; }
+codesign(){ return 0; }
+desktop_running(){ return 1; }; runtime_busy(){ return 1; }; label(){ echo "$1"; }
+R="$CONFDIR/runtimes/J/Claude.app"
+reset_r(){ rm -rf "$TMP/r"; mkdir -p "$TMP/r"; : > "$ICON"; fake_app "$CLAUDE_APP" "$1"; }
+
+check "version_ge: 19.9903.1 >= 18.35363.2"            version_ge 19.9903.1 18.35363.2
+check "version_ge: 18.35363.2 < 19.9903.1"             not version_ge 18.35363.2 19.9903.1
+check "version_ge: 18.35363.10 >= 18.35363.9"          version_ge 18.35363.10 18.35363.9
+check "version_ge: equal versions"                     version_ge 18.1.1 18.1.1
+
+reset_r 18.35363.2; fake_app "$R" 19.9903.1; : > "$R/Icon"$'\r'
+check "copy newer than Claude.app, badged: current"    runtime_current J
+rm -f "$R/Icon"$'\r'
+check "copy newer, badge lost: not current"            not runtime_current J
+make_runtime J "$ICON" >/dev/null
+check "rebuilt from the newer copy, not Claude.app"    [ "$(cat "$R/Contents/version")" = 19.9903.1 ]
+check "rebuilt copy wears its badge"                   [ -f "$R/Icon"$'\r' ]
+check "no half-built copy left beside it"              not test -e "$CONFDIR/runtimes/J/Claude-new.app"
+
+reset_r 19.9903.1; fake_app "$R" 18.35363.2; : > "$R/Icon"$'\r'
+check "copy older than Claude.app: not current"        not runtime_current J
+make_runtime J "$ICON" >/dev/null
+check "older copy rebuilt from Claude.app"             [ "$(cat "$R/Contents/version")" = 19.9903.1 ]
+
+reset_r 19.9903.1; fake_app "$R" 18.35363.2; : > "$R/Icon"$'\r'
+set_bundle_icon(){ return 1; }
+make_runtime J "$ICON" >/dev/null
+check "icon fails: the old copy is kept"               [ "$(cat "$R/Contents/version")" = 18.35363.2 ]
+check "icon fails: no half-built copy left"            not test -e "$CONFDIR/runtimes/J/Claude-new.app"
+unset -f defaults codesign set_bundle_icon desktop_running runtime_busy label app_version
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -1109,6 +1109,36 @@ write goes to `spaces.json.tmp` and is swapped in with `os.replace`, so the old 
 until the new one is complete. `tests/run.sh` covers all three (18 checks, 8 of which fail on 1.3.6),
 and runs on every push.
 
+
+## 40. Tandem downgraded a profile's copy that Claude's updater had updated, so it updated again
+
+**Seen 2026-12-05 to 12-10 on Madoka** (1.4.1). Junipera restarted by itself several times a day.
+ShipIt's log shows Claude's updater, running inside Junipera's copy, installing into the copy and
+relaunching it about 20 times in six days, while `/Applications/Claude.app` stayed on 18.35363.2.
+The update waiting in ShipIt's cache was 19.9903.1.
+
+Each cycle went like this:
+
+1. The copy's updater installed the newest Claude into the copy and relaunched it with no profile.
+2. The menu bar app's repair quit it and reopened Junipera (finding 29).
+3. `runtime_current` counted only a copy at exactly Claude.app's version as current. 19.9903.1 isn't
+   18.35363.2, so `desktop` rebuilt the copy from Claude.app: a downgrade.
+4. The downgraded copy's updater fetched 19.9903.1 again and installed it when idle. Back to 1.
+
+Claude.app and its copies share one bundle id and one ShipIt cache, so the copy's repeated installs
+also kept Madoka's own Claude.app from taking its update.
+
+`disableAutoUpdates` can't help: it's a machine-wide policy, read under the shared bundle id, so it
+would stop Claude.app updating too.
+
+**Fix (1.4.2):** a copy at least as new as Claude.app is current. When a copy needs rebuilding (no
+badge, or older than Claude.app), it's cloned from whichever of the two is newer. A fresh clone of a
+copy that has run takes the icon, even where the copy itself refuses writes (finding 38). The new
+copy is built beside the old one and swapped in only once its icon and signature check out.
+
+Junipera still restarts once when its updater installs a new Claude, as the default Claude does: the
+updater relaunches the copy without its profile, and repair reopens it as Junipera.
+
 ---
 
 ## Two commands that caused damage during development
