@@ -188,6 +188,48 @@ check "icon fails: the old copy is kept"               [ "$(cat "$R/Contents/ver
 check "icon fails: no half-built copy left"            not test -e "$CONFDIR/runtimes/J/Claude-new.app"
 unset -f defaults codesign set_bundle_icon desktop_running runtime_busy label app_version
 
+# ── 6. take-back: only the sender, only while nobody has received it ──────────────
+echo "take-back (bin/tandem)"
+for f in die ok newest_event cmd_take_back; do eval "$(extract "$REPO/bin/tandem" $f)"; done
+take_lock(){ :; }
+PROJECTS="$TMP/tb/Projects"; HOLDDIR="$TMP/tb/held"; mkdir -p "$HOLDDIR"
+RELEASED=""; cmd_release(){ RELEASED="$1"; }
+EVD="$PROJECTS/P/.handoff/events"
+ev(){  # ev <ts> <machine> <verb> <to>
+  mkdir -p "$EVD"
+  printf '{"verb":"%s","machine":"%s","to":"%s","at":"%s","handoff_doc":"H.md"}' "$3" "$2" "$4" "$1" \
+    > "$EVD/$1-$2-$3.json"
+}
+newest(){ /bin/ls "$EVD" | sort | tail -1; }
+tb(){ ( cmd_take_back P ) >"$TMP/tb/out" 2>&1; }
+reset_tb(){ rm -rf "$PROJECTS" "$HOLDDIR"; mkdir -p "$HOLDDIR"; RELEASED=""; }
+
+reset_tb; ME="Mac@J"
+ev 20260101T000000Z "Mac@J" handoff "Other@J"
+check "own unclaimed handoff: taken back"              tb
+check "  a claim by this side is the newest event"     bash -c '[[ "$1" == *-Mac@J-claim.json ]]' _ "$(newest)"
+check "  the claim names this side as owner"           bash -c "grep -q '\"machine\": \"Mac@J\"' \"$EVD/$(newest)\""
+
+reset_tb; ev 20260101T000000Z "Mac@J" handoff "Other@J"; ev 20260101T000100Z "Other@J" claim "Other@J"
+check "already received by the other side: refused"    not tb
+check "  and no claim was written"                     [ "$(/bin/ls "$EVD" | wc -l | tr -d ' ')" = 2 ]
+check "  the error says to ask instead"                grep -q "tandem ask" "$TMP/tb/out"
+
+reset_tb; ev 20260101T000000Z "Other@J" handoff "Mac@J"
+check "sent by someone else: refused"                  not tb
+check "  and no claim was written"                     [ "$(/bin/ls "$EVD" | wc -l | tr -d ' ')" = 1 ]
+
+reset_tb; ev 20260101T000000Z "Mac@J" claim "Mac@J"
+check "already held here: nothing to do, succeeds"     tb
+check "  and no second claim"                          [ "$(/bin/ls "$EVD" | wc -l | tr -d ' ')" = 1 ]
+
+reset_tb; mkdir -p "$PROJECTS/P"
+check "no events at all: refused"                      not tb
+
+reset_tb; ev 20260101T000000Z "Mac@J" handoff "Other@J"; echo '{}' > "$HOLDDIR/P.json"
+tb; check "sent with --hold: the lock is released"     grep -q "unlocked it" "$TMP/tb/out"
+unset -f take_lock cmd_release ev newest tb reset_tb cmd_take_back newest_event ok
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

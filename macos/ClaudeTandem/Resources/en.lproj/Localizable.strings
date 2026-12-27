@@ -262,6 +262,9 @@
 /* Handoffs.swift, Projects.swift, Window.swift, main.swift */
 "Cancel" = "Cancel";
 
+/* Projects.swift */
+"Cancel this handoff. %@ hasn’t received it yet, so it stays with %@." = "Cancel this handoff. %@ hasn’t received it yet, so it stays with %@.";
+
 /* main.swift */
 "Can’t use “%@”" = "Can’t use “%@”";
 
@@ -1086,6 +1089,12 @@
 
 /* Window.swift */
 "Sync Claude Code Sessions" = "Sync Claude Code Sessions";
+
+/* Projects.swift */
+"Take Back" = "Take Back";
+
+/* Handoffs.swift */
+"Take back %@ for %@" = "Take back %@ for %@";
 
 /* Window.swift */
 "Takes effect the next time %@ opens." = "Takes effect the next time %@ opens.";

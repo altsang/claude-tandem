@@ -458,6 +458,12 @@ extension Store {
         }
     }
 
+    /// Cancel a handoff this side sent that nobody has received yet: this side holds it again.
+    func takeBack(_ project: String, as side: String) {
+        run(Job(kind: "take-back", title: String(localized: "Take back \(project) for \(label(side))", comment: "Job title: project, then the place that sent it"), project: project, side: side),
+            profileArgs(side) + ["take-back", project])
+    }
+
     func ask(_ project: String, as side: String) {
         run(Job(kind: "ask", title: String(localized: "Ask for \(project) as \(label(side))"), project: project, side: side),
             profileArgs(side) + ["ask", project])

@@ -181,6 +181,8 @@ With Claude Tandem running on both sides (Open at Login on), a handoff is clicks
 
 **Asking for a project.** On the Mac that doesn't hold it, drag the project's mark from the other Mac to a place on this one, or use the menu bar's Handoffs › **Ask for a Project** (`tandem ask P`). The holder gets **Ji-su asks for P** with *Copy /handoff*. Only the session that did the work can write the brief.
 
+**Changing your mind.** Until the other side receives it, a project you sent can be taken back: right-click it in Projects and choose **Take Back** (`tandem take-back P`). Your side holds it again and the arrival disappears from the other side's inbox. Once it has been received, the other side may be working in it, so Take Back is gone and you ask for it instead.
+
 **Automatic.** In Settings, a Mac can **receive automatically** when a handoff arrives, and **send automatically** when `/handoff` names a profile or Mac Tandem knows. Both default to asking.
 
 **No app, or a Mac you script?** `tandem watch` is the same background half, headless. It notices handoffs, follows the same settings (`tandem config`), and reports events as text, JSON lines, notifications or a hook. `tandem watch --install` runs it at login. Every button in the app is a command; the full mapping is in [the reference](reference.md#automation).

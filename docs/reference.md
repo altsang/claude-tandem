@@ -77,6 +77,7 @@ For `default`, `--badge` and `--color` are saved for the menu bar only, since de
 | `tandem receive P --defer` | the same, except that if this side's Claude is open it claims now and leaves defining, memory and unlocking to `settle` (what the app runs) |
 | `tandem settle [P]` | finish deferred receives once this side's Claude has quit (the app does this when it notices the quit) |
 | `tandem ask P` | ask whoever holds `P` to hand it to this side: their Tandem shows the request |
+| `tandem take-back P` | cancel a handoff this side sent that hasn't been received yet: this side holds `P` again, and a `--hold` lock is lifted when Claude is closed. Refused once the other side has received it; use `ask` then. Alias: `cancel` |
 | `tandem hold P --to SIDE` | lock this side out of a project it handed away |
 | `tandem release P` | undo a hold (`receive` does this itself) |
 | `tandem memory-install P --merge` | merge the newest memory snapshot into this side's (what `receive` runs) |
@@ -234,6 +235,7 @@ Both read the same inbox and settings. A send, receive or settle takes a per-pro
 | Open in Claude | `tandem [--profile P] brief "X" --open` |
 | History… | `tandem log "X"` |
 | Unlock It for … | `tandem [--profile P] release "X"` |
+| Take Back (a project you sent that is still on its way) | `tandem [--profile P] take-back "X"` |
 | Share Without Moving · dragging a project that's only on this Mac | `tandem [--profile P] migrate "X"` (then `send`, for a drag) |
 | Use the Name from Claude · Rename to “…”, as in Claude | `tandem [--profile P] names --fix "X"` |
 | Inbox · Projects (the grid) · the Macs page | `tandem where` |

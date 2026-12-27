@@ -508,11 +508,16 @@ struct ProjectActions: View {
     let menu: Bool
 
     /// Moving is by drag; the menu's Move To is the same thing for the keyboard and VoiceOver.
-    /// Only Receive gets a button, since finishing an arrival isn't a move.
+    /// Only Receive and Take Back get a button: finishing or cancelling an arrival isn’t a move.
     var body: some View {
         let p = store.shared(r)
         if r.shared, let h = store.home(r), store.isMine(h), p?.state == "sent" {
             Button("Receive") { store.selection = "handoffs"; store.startReceive(r.name, as: h) }
+        }
+        // Sent from here and not received yet: the sender can still change its mind.
+        if r.shared, p?.state == "sent", let from = p?.last?.machine, store.isMine(from) {
+            Button("Take Back") { store.takeBack(r.name, as: from) }
+                .help(String(localized: "Cancel this handoff. \(store.placeLabel(p?.holder)) hasn’t received it yet, so it stays with \(store.placeLabel(from)).", comment: "Tooltip: the receiving place, then the sending place"))
         }
         if menu {
             let targets = store.places.filter { store.canMove(r, to: $0.side) }

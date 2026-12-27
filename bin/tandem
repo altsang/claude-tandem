@@ -26,6 +26,8 @@
 #   tandem presence                  publish this Mac's card to the shared drive (the app
 #                                    does this every few minutes)
 #   tandem ask <Project>             ask whoever holds a project to hand it here
+#   tandem take-back <Project>       cancel a handoff you sent that hasn't been received yet:
+#                                    you hold it again (alias: cancel)
 #   tandem inbox [--json]            what is waiting for a profile on this Mac: arrivals,
 #                                    briefs ready to send, requests, receives settling
 #   tandem inbox dismiss <key>       hide a brief or request (keys: tandem inbox)
@@ -1780,6 +1782,59 @@ PY2
   ok "asked for '$name' as $ME — the holder's Tandem shows the request once the drive carries it"
 }
 
+# Take back a handoff the other side has not received yet: this side claims it again.
+# Only the sender may, and only while the newest event is still its own handoff -- once
+# the other side has claimed, it may be working in the folder, and `ask` is the way back.
+# The two sides can still cross (the other claims in the seconds before our claim lands),
+# so after writing, any claim by the recipient since the handoff is reported, not hidden.
+cmd_take_back(){
+  local name="${1:-}"; [ -n "$name" ] || die "usage: tandem take-back <Project>"
+  [ -d "$PROJECTS/$name" ] || die "'$name' is not in the shared tree"
+  take_lock "project-$name"
+  local ev verb machine to at doc
+  ev="$(newest_event "$name")" || die "no handoff recorded for '$name' — nothing to take back"
+  IFS=$'\x1f' read -r verb machine to at doc <<< "$ev"
+  if [ "$verb" = claim ] && [ "$machine" = "$ME" ]; then
+    ok "'$name' is already held by $ME — nothing to take back"; return 0
+  fi
+  [ "$verb" = claim ] && die "'$name' was already received by $machine at $at, so it can't be taken back.
+     $machine may be working in it. Ask for it instead:  tandem ask \"$name\""
+  [ "$verb" = handoff ] || die "the newest event for '$name' is '$verb', not a handoff — nothing to take back"
+  [ "$machine" = "$ME" ] || die "'$name' was sent by $machine, not $ME — only the sender can take it back.
+     To get it here, ask for it:  tandem ask \"$name\""
+  # The same event the engine's pickup writes, without its 5-second "not yours" warning:
+  # here it IS ours. Written beside it and renamed, so the drive never carries half a file.
+  # Events sort by name and "claim" < "handoff", so never write one in the handoff's second.
+  [ "$(date -u +%Y%m%dT%H%M%SZ)" = "$at" ] && sleep 1
+  local f; f="$(python3 - "$PROJECTS/$name/.handoff/events" "$name" "$ME" "taken back from $to" "$doc" <<'PY'
+import sys,json,os,datetime
+d,project,me,note,doc=sys.argv[1:6]
+ts=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+p=os.path.join(d,f"{ts}-{me}-claim.json")
+with open(p+".tmp","w") as fh:
+    json.dump({"project":project,"verb":"claim","machine":me,"to":me,
+               "note":note,"handoff_doc":doc,"at":ts},fh,indent=2)
+os.replace(p+".tmp",p)
+print(os.path.basename(p))
+PY
+)" || die "could not write the claim for '$name'"
+  echo "event: $f"
+  # Did the recipient claim in the meantime? Its claim would sort after the handoff.
+  local crossed
+  crossed="$(cd "$PROJECTS/$name/.handoff/events" && ls | awk -v h="$at" -v who="$to" \
+    'substr($0,1,16) >= h && index($0, "-" who "-claim.json") { print; exit }')"
+  [ -n "$crossed" ] && die "$to received '$name' at the same moment ($crossed).
+     Both sides now have a claim. Check who is working in it:  tandem log \"$name\""
+  ok "took back '$name' — $to's handoff is cancelled and $ME holds it again"
+  if [ -f "$HOLDDIR/$name.json" ]; then
+    if ( cmd_release "$name" ) >/dev/null 2>&1; then
+      echo "  unlocked it on $ME — relaunch Claude to see the folder again"
+    else
+      echo "  it is still locked on $ME. Quit Claude, then:  tandem${PROFILE:+ --profile $PROFILE} release \"$name\""
+    fi
+  fi
+}
+
 # ---- one implementation for every client --------------------------------------------
 #
 # The app, `tandem watch` and scripts all go through these: the same inbox (computed in
@@ -1971,6 +2026,7 @@ case "${1:-help}" in
   where)          shift; cmd_where "$@";;
   presence)       shift; cmd_presence "$@";;
   ask)            shift; cmd_ask "$@";;
+  take-back|cancel) shift; cmd_take_back "$@";;
   inbox)          shift; cmd_inbox "$@";;
   config)         shift; cmd_config "$@";;
   brief)          shift; cmd_brief "$@";;
