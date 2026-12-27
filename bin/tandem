@@ -435,6 +435,8 @@ cmd_migrate(){
   [ -n "$src" ] && { [ -e "$src" ] || die "'$name' uses a folder that isn't on this Mac:
      $src"; }
   [ -z "$src" ] || [ -d "$src" ] || die "$src is not a folder"
+  # The same lock as send and receive: nothing may send a project while it is being shared.
+  take_lock "project-$name"
   [ -e "$dst" ] && die "'$name' already exists in the shared tree.
      This Mac picks it up instead of migrating:  tandem receive \"$name\""
   # Switching the folder edits spaces.json, which a running Claude rewrites from memory.
@@ -452,18 +454,28 @@ cmd_migrate(){
   fi
 
   echo "sharing '$name' from $src"
-  mkdir -p "$dst"
-  rsync -a --exclude '.DS_Store' "$src/" "$dst/" || die "copy failed"
+  # Copy into a hidden folder and rename it into place only once every file checks out.
+  # Copied straight into place, a large project sat half-copied in the shared tree for
+  # minutes, where the app listed it as shared and a send packaged it (2026-12-27: Korean
+  # LLC went out with 37 of its 59 files and one of rsync's temporary files). The ledger
+  # and every listing skip dot-folders, so nothing sees the copy until it is whole.
+  local stage="$PROJECTS/.$name.sharing"
+  rm -rf "$stage"   # only ever this command's own leftover from an interrupted share
+  mkdir -p "$stage" || die "could not create $stage"
+  rsync -a --exclude '.DS_Store' "$src/" "$stage/" || { rm -rf "$stage"; die "copy failed — nothing moved"; }
   ok "copied"
   local a b
   a="$(cd "$src" && find . -type f ! -name '.DS_Store' -exec md5 -q {} \; -print | paste - - | sort)"
-  b="$(cd "$dst" && find . -type f ! -name '.DS_Store' -exec md5 -q {} \; -print | paste - - | sort)"
+  b="$(cd "$stage" && find . -type f ! -name '.DS_Store' -exec md5 -q {} \; -print | paste - - | sort)"
   if [ "$a" != "$b" ]; then
     echo "VERIFICATION FAILED — nothing moved." >&2
     diff <(echo "$a") <(echo "$b") | head -20 >&2
+    rm -rf "$stage"
     die "refusing to move the original"
   fi
   ok "verified $(echo "$a" | grep -c .) files identical by md5"
+  [ -e "$dst" ] && { rm -rf "$stage"; die "'$name' appeared in the shared tree while it was being copied — nothing moved"; }
+  mv "$stage" "$dst" || { rm -rf "$stage"; die "could not put the verified copy in place — nothing moved"; }
 
   # A folder Claude made for the project is set aside, so nothing keeps writing to a
   # copy the project no longer reads. One the user attached from elsewhere is theirs:

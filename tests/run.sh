@@ -230,6 +230,38 @@ reset_tb; ev 20260101T000000Z "Mac@J" handoff "Other@J"; echo '{}' > "$HOLDDIR/P
 tb; check "sent with --hold: the lock is released"     grep -q "unlocked it" "$TMP/tb/out"
 unset -f take_lock cmd_release ev newest tb reset_tb cmd_take_back newest_event ok
 
+# ── 7. migrate: the shared tree never holds a half-copied project ─────────────────
+echo "migrate (bin/tandem)"
+for f in die ok cmd_migrate; do eval "$(extract "$REPO/bin/tandem" $f)"; done
+take_lock(){ echo "$1" > "$TMP/mg.lock"; }
+require_claude_quit(){ :; }
+cmd_project_repath(){ :; }
+project_folder(){ echo "$SRC"; }
+PROJECTS="$TMP/mg/Projects"; SRC="$TMP/mg/orig/P"; DST="$PROJECTS/P"
+reset_mg(){ rm -rf "$TMP/mg"; mkdir -p "$PROJECTS" "$SRC/sub"; echo one > "$SRC/a.txt"; echo two > "$SRC/sub/b.txt"; rm -f "$TMP/mg.lock"; }
+rsync(){ command rsync "$@"; [ -e "$DST" ] && echo visible > "$TMP/mg.seen" || echo hidden > "$TMP/mg.seen"; }
+mg(){ ( cmd_migrate P ) >"$TMP/mg.out" 2>&1; }
+
+reset_mg; mg; rc=$?
+check "share succeeds"                                 [ "$rc" = 0 ]
+check "  under the same lock send takes"               [ "$(cat "$TMP/mg.lock")" = project-P ]
+check "  copy in place, files identical"               diff -r "$SRC" "$DST"
+check "  not visible in the shared tree while copying" [ "$(cat "$TMP/mg.seen")" = hidden ]
+check "  no hidden copy left behind"                   not test -e "$PROJECTS/.P.sharing"
+check "  original left where it was"                   test -f "$SRC/a.txt"
+
+reset_mg; rsync(){ command rsync "$@"; echo changed > "$PROJECTS/.P.sharing/a.txt"; }
+mg; rc=$?
+check "copy differs: share refused"                    [ "$rc" != 0 ]
+check "  nothing in the shared tree"                   not test -e "$DST"
+check "  no hidden copy left behind"                   not test -e "$PROJECTS/.P.sharing"
+check "  original untouched"                           [ "$(cat "$SRC/a.txt")" = one ]
+
+reset_mg; mkdir -p "$DST"; rsync(){ command rsync "$@"; }
+mg; rc=$?
+check "already in the shared tree: refused"            [ "$rc" != 0 ]
+unset -f take_lock require_claude_quit cmd_project_repath project_folder rsync mg reset_mg cmd_migrate
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
