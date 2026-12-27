@@ -511,19 +511,23 @@ extension Store {
     /// The brief on the clipboard (`tandem brief --copy`), and the profile's Claude in front.
     func openInClaude(_ project: String, as side: String) {
         guard let app else { return }
-        let tandem = app.tandem, path = app.path, args = profileArgs(side) + ["brief", project, "--copy"]
+        let tandem = app.tandem, path = app.path, pre = profileArgs(side)
         DispatchQueue.global(qos: .userInitiated).async {
-            let copied = runProcess("/bin/bash", [tandem] + args, path: path).code == 0
+            let copied = runProcess("/bin/bash", [tandem] + pre + ["brief", project, "--copy"], path: path).code == 0
+            // Opens the project itself: Claude takes claude://claude.ai/project/… and …/space/…
+            // links, sent to the copy of Claude this profile runs from (`tandem open`).
+            let opened = runProcess("/bin/bash", [tandem] + pre + ["open", project], path: path).code == 0
             DispatchQueue.main.async {
                 guard let p = self.profile(forSide: side) else { return }
-                app.openDesktop(p)
-                // Claude has no link that opens a local project, so say where it is: without
-                // this the button only brought Claude forward, and with no brief it looked
-                // like nothing happened.
+                if !opened { app.openDesktop(p) }
+                // Only say something when there is something to do: paste the brief, or find
+                // the project yourself because the link didn't take.
+                guard copied || !opened else { return }
                 self.notifier.post(id: "open:\(project):\(Date().timeIntervalSince1970)",
                                    title: String(localized: "\(project) is in Claude (\(p.name))"),
-                                   body: copied ? String(localized: "Open it from Projects in Claude’s sidebar, start a task, and paste: the brief is on the clipboard.")
-                                                : String(localized: "Open it from Projects in Claude’s sidebar. No brief came with it, so start a task as usual."),
+                                   body: opened ? String(localized: "Start a task and paste: the brief is on the clipboard.")
+                                         : copied ? String(localized: "Open it from Projects in Claude’s sidebar, start a task, and paste: the brief is on the clipboard.")
+                                                  : String(localized: "Open it from Projects in Claude’s sidebar. No brief came with it, so start a task as usual."),
                                    category: "INFO", info: [:])
             }
         }

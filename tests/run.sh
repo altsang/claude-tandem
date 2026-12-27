@@ -262,6 +262,22 @@ mg; rc=$?
 check "already in the shared tree: refused"            [ "$rc" != 0 ]
 unset -f take_lock require_claude_quit cmd_project_repath project_folder rsync mg reset_mg cmd_migrate
 
+# ── 8. project_link: the claude.ai project once Claude has moved it there ────────
+echo "project_link (bin/tandem)"
+eval "$(extract "$REPO/bin/tandem" project_link)"
+SP="$TMP/spaces.json"; spaces_file(){ echo "$SP"; }
+cat > "$SP" <<'JSON'
+{"spaces":[
+ {"id":"local-1","name":"Moved","migration":{"stage":"complete","projectUuid":"cloud-9"}},
+ {"id":"local-2","name":"Moving","migration":{"stage":"pending"}},
+ {"id":"local-3","name":"Plain"}]}
+JSON
+check "moved to claude.ai: its project link"           [ "$(project_link Moved)" = claude://claude.ai/project/cloud-9 ]
+check "still moving: the local project link"           [ "$(project_link Moving)" = claude://claude.ai/space/local-2 ]
+check "never moved: the local project link"            [ "$(project_link Plain)" = claude://claude.ai/space/local-3 ]
+check "not in this side's list: fails"                 not project_link Missing
+unset -f spaces_file project_link
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

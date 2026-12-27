@@ -26,6 +26,7 @@
 #   tandem presence                  publish this Mac's card to the shared drive (the app
 #                                    does this every few minutes)
 #   tandem ask <Project>             ask whoever holds a project to hand it here
+#   tandem open <Project>            bring this side's Claude forward on the project itself
 #   tandem take-back <Project>       cancel a handoff you sent that hasn't been received yet:
 #                                    you hold it again (alias: cancel)
 #   tandem inbox [--json]            what is waiting for a profile on this Mac: arrivals,
@@ -956,6 +957,59 @@ claude_running(){
       if ((want == "" && !has) || (want != "" && hasarg($0, want))) found=1   # no early exit: under pipefail it would SIGPIPE ps
     }
     END { exit !found }'
+}
+
+# The Claude.app this side's Claude is running from: a profile with a Dock icon runs its own
+# copy, and every copy shares Claude's app id, so a link sent by id could land in another
+# profile's window. Same match as claude_running. Prints nothing when it isn't running.
+claude_app_path(){
+  ps -axo args= | awk -v want="${PROFILE:+--user-data-dir=$USERDATA}" '
+    function hasarg(s, a,   i, c) {
+      while ((i = index(s, a)) > 0) {
+        c = substr(s, i + length(a), 1)
+        if (c == "" || c == " ") return 1
+        s = substr(s, i + 1)
+      }
+      return 0
+    }
+    $1 ~ /\/Claude\.app\/Contents\/MacOS\/Claude$/ && app == "" {
+      has = index($0, "--user-data-dir=") > 0
+      if ((want == "" && !has) || (want != "" && hasarg($0, want))) { app = $1; sub(/\/Contents\/MacOS\/Claude$/, "", app) }
+    }
+    END { if (app != "") print app }'
+}
+
+# The link that opens a project in Claude, from this side's projects list. Claude turns a
+# local project into a claude.ai project on its own a few minutes after it first sees it
+# (spaces.json: migration.stage "complete", with the new project's uuid -- seen on every
+# project Junipera received on 2026-12-27), and the local page then only says "moved to the
+# cloud". So the claude.ai project when there is one, else the local one. Both forms were
+# tried on Claude 20.x: claude://claude.ai/project/<uuid> and claude://claude.ai/space/<id>.
+project_link(){
+  local f; f="$(spaces_file)" || return 1
+  python3 - "$f" "$1" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+s=next((x for x in d.get("spaces",[]) if x.get("name")==sys.argv[2]),None)
+if not s: sys.exit(1)
+m=s.get("migration") or {}
+if m.get("stage")=="complete" and m.get("projectUuid"): print("claude://claude.ai/project/"+m["projectUuid"])
+elif s.get("id"): print("claude://claude.ai/space/"+s["id"])
+else: sys.exit(1)
+PY
+}
+
+# Bring this side's Claude forward on the project itself.
+cmd_open(){
+  local name="${1:-}"; [ -n "$name" ] || die "usage: tandem open <Project>"
+  local url app
+  url="$(project_link "$name")" || die "'$name' isn't in ${PROFILE:-default}'s projects list — receive it first"
+  "$HERE/bin/tandem-profile" desktop "${PROFILE:-default}" >/dev/null || die "could not open Claude (${PROFILE:-default})"
+  # A Claude that is just starting has no process yet: give it a moment to appear.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do app="$(claude_app_path)"; [ -n "$app" ] && break; sleep 1; done
+  [ -n "$app" ] || die "Claude (${PROFILE:-default}) didn't start — open '$name' from Projects in its sidebar"
+  open -a "$app" "$url" || die "Claude (${PROFILE:-default}) is open, but it didn't take the link — open '$name' from Projects in its sidebar"
+  ok "opened '$name' in Claude (${PROFILE:-default})"
 }
 
 # A manifest of the project's files, so the receiving Mac can show real progress and
@@ -2039,6 +2093,7 @@ case "${1:-help}" in
   presence)       shift; cmd_presence "$@";;
   ask)            shift; cmd_ask "$@";;
   take-back|cancel) shift; cmd_take_back "$@";;
+  open)           shift; cmd_open "$@";;
   inbox)          shift; cmd_inbox "$@";;
   config)         shift; cmd_config "$@";;
   brief)          shift; cmd_brief "$@";;

@@ -1085,6 +1085,9 @@
 "Stalled — %@, last synced %@. Opening iCloud Drive in Finder restarts it." = "Stalled — %@, last synced %@. Opening iCloud Drive in Finder restarts it.";
 
 /* Handoffs.swift */
+"Start a task and paste: the brief is on the clipboard." = "Start a task and paste: the brief is on the clipboard.";
+
+/* Handoffs.swift */
 "status unknown" = "status unknown";
 
 /* Window.swift */

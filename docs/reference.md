@@ -78,6 +78,7 @@ For `default`, `--badge` and `--color` are saved for the menu bar only, since de
 | `tandem settle [P]` | finish deferred receives once this side's Claude has quit (the app does this when it notices the quit) |
 | `tandem ask P` | ask whoever holds `P` to hand it to this side: their Tandem shows the request |
 | `tandem take-back P` | cancel a handoff this side sent that hasn't been received yet: this side holds `P` again, and a `--hold` lock is lifted when Claude is closed. Refused once the other side has received it; use `ask` then. Alias: `cancel` |
+| `tandem open P` | bring this side's Claude forward on project `P` itself: its claude.ai project once Claude has moved it there, else the local project. Sent to the copy of Claude this profile runs from, so it lands in the right account |
 | `tandem hold P --to SIDE` | lock this side out of a project it handed away |
 | `tandem release P` | undo a hold (`receive` does this itself) |
 | `tandem memory-install P --merge` | merge the newest memory snapshot into this side's (what `receive` runs) |
@@ -232,7 +233,7 @@ Both read the same inbox and settings. A send, receive or settle takes a per-pro
 | Not Now | `tandem inbox dismiss KEY` |
 | Quit Claude and Finish · Finish Now | `tandem profile quit P` then `tandem [--profile P] settle` |
 | Projects: drag the other Mac's mark to a place here · Handoffs › Ask for a Project | `tandem [--profile P] ask "X"` |
-| Open in Claude | `tandem [--profile P] brief "X" --open` |
+| Open in Claude | `tandem [--profile P] brief "X" --copy` then `tandem [--profile P] open "X"` |
 | History… | `tandem log "X"` |
 | Unlock It for … | `tandem [--profile P] release "X"` |
 | Take Back (a project you sent that is still on its way) | `tandem [--profile P] take-back "X"` |
