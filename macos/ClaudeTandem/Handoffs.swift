@@ -231,16 +231,19 @@ extension Store {
     // MARK: reading the ledger
 
     func refreshLedger() {
-        guard !ledgerLoading, let app else { return }
-        ledgerLoading = true
-        let tandem = app.tandem, path = app.path
+        guard let app else { return }
+        // A read already running may have started before what just changed: read once more after it.
+        guard !ledgerLoading else { ledgerAgain = true; return }
+        ledgerLoading = true; ledgerAgain = false
+        let tandem = app.tandem, path = app.path, started = Date()
         DispatchQueue.global(qos: .utility).async {
             let r = runProcess("/bin/bash", [tandem, "where", "--json"], path: path)
             let l = r.code == 0 ? (try? JSONDecoder().decode(Ledger.self, from: Data(r.out.utf8))) : nil
             DispatchQueue.main.async {
                 self.ledgerLoading = false
+                if self.ledgerAgain { DispatchQueue.main.async { self.refreshLedger() } }
                 guard let l else { return }
-                self.ledgerAt = Date()
+                self.ledgerAt = started   // the drive as it was when the read began
                 if l != self.ledger { self.ledger = l }
                 self.react()
                 app.updateStatusIcon()
@@ -392,6 +395,7 @@ extension Store {
                 // 75: another client (tandem watch, a script) is already doing exactly this
                 if job.code == 75 { self.jobs.removeAll { $0.id == job.id }; self.refreshLedger(); return }
                 then?(job)
+                if job.ok, let p = job.project, ["send", "receive", "settle", "take-back"].contains(job.kind) { self.revealProject(p) }
                 self.refresh()
                 self.refreshLedger()
                 self.objectWillChange.send()

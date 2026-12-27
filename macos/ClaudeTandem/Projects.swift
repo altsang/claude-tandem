@@ -162,6 +162,7 @@ struct ProjectsView: View {
         let nameWidth = Self.nameWidth(rows)
         // A List, so selection, arrow keys and VoiceOver work like Finder's; the column
         // titles and the legend are rows too, so they share the rows' insets and line up.
+        ScrollViewReader { proxy in
         List(selection: $selected) {
             Section { header(nameWidth).selectionDisabled() }
             if store.ledger == nil {
@@ -177,6 +178,10 @@ struct ProjectsView: View {
             Section { legend.padding(.top, 8).selectionDisabled() }
         }
         .listStyle(.inset)
+        // Wait for the ledger that has the moved row in its new place, then go to it.
+        .onAppear { reveal(rows, proxy) }
+        .onChange(of: store.ledgerAt) { reveal(store.projectRows, proxy) }
+        }
         // The inspector adds its minimum width to the window's minimum on top of the
         // grid's, open or closed (measured: closed, 1028 pt = sidebar + grid + 260; open,
         // its own width again on top). So the grid asks for that much less, and the window
@@ -241,6 +246,17 @@ struct ProjectsView: View {
                      String(localized: "\(one) on one Mac", comment: "Projects subtitle: how many exist on a single Mac only")]
         if c > 0 { parts.append(String(localized: "\(c) on claude.ai", comment: "Projects subtitle: how many live on claude.ai")) }
         return parts.joined(separator: " · ")
+    }
+
+    /// Select and scroll to the project a move just changed: its shared row once it is
+    /// shared, else its one row. Kept until that row exists, then cleared.
+    func reveal(_ rows: [PRow], _ proxy: ScrollViewProxy) {
+        guard let name = store.reveal, let read = store.ledgerAt, read > store.revealAt,
+              let r = rows.first(where: { $0.name == name && $0.shared }) ?? rows.first(where: { $0.name == name && $0.cloud == nil })
+        else { return }
+        store.reveal = nil
+        selected = r.id
+        DispatchQueue.main.async { withAnimation { proxy.scrollTo(r.id, anchor: .center) } }
     }
 
     func sections(_ rows: [PRow]) -> [(String, [PRow])] {
@@ -448,7 +464,7 @@ extension Store {
             if then == nil { self.logJob = job }
             self.run(job, self.profileArgs(side) + ["migrate", project]) { j in
                 if reopen, let now = self.profile(forSide: side) { self.app?.openDesktop(now) }
-                if j.code != 0 { self.logJob = j } else { then?() }
+                if j.code != 0 { self.logJob = j } else { self.revealProject(project); then?() }
             }
         }
         guard p.open else { go(false); return }

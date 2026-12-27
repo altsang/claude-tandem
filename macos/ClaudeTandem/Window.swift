@@ -37,6 +37,13 @@ final class Store: ObservableObject {
 
     // the ledger and its jobs: Handoffs.swift
     @Published var ledger: Ledger?
+    /// A project a move just changed: the Projects page selects it and scrolls to it, since a
+    /// move can carry its row to another section, where it looked as if it had vanished.
+    /// Only a ledger read after the move has the row in its new place, so it waits for one.
+    @Published var reveal: String?
+    var revealAt = Date.distantPast
+    var ledgerAgain = false
+    func revealProject(_ project: String) { reveal = project; revealAt = Date() }
     @Published var jobs: [Job] = []
     @Published var sendDraft: SendDraft?
     @Published var logJob: Job?
