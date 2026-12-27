@@ -463,11 +463,11 @@ cmd_migrate(){
   local stage="$PROJECTS/.$name.sharing"
   rm -rf "$stage"   # only ever this command's own leftover from an interrupted share
   mkdir -p "$stage" || die "could not create $stage"
-  rsync -a --exclude '.DS_Store' "$src/" "$stage/" || { rm -rf "$stage"; die "copy failed — nothing moved"; }
+  rsync -a --exclude '.DS_Store' --exclude '~$*' --exclude '.~lock.*#' "$src/" "$stage/" || { rm -rf "$stage"; die "copy failed — nothing moved"; }
   ok "copied"
   local a b
-  a="$(cd "$src" && find . -type f ! -name '.DS_Store' -exec md5 -q {} \; -print | paste - - | sort)"
-  b="$(cd "$stage" && find . -type f ! -name '.DS_Store' -exec md5 -q {} \; -print | paste - - | sort)"
+  a="$(cd "$src" && find . -type f ! -name '.DS_Store' ! -name '~$*' ! -name '.~lock.*#' -exec md5 -q {} \; -print | paste - - | sort)"
+  b="$(cd "$stage" && find . -type f ! -name '.DS_Store' ! -name '~$*' ! -name '.~lock.*#' -exec md5 -q {} \; -print | paste - - | sort)"
   if [ "$a" != "$b" ]; then
     echo "VERIFICATION FAILED — nothing moved." >&2
     diff <(echo "$a") <(echo "$b") | head -20 >&2
@@ -1021,6 +1021,10 @@ write_manifest(){
   python3 - "$PROJECTS/$name" "$HANDOFF/projects" "$name" <<'PY'
 import os,sys,json,hashlib
 import datetime
+# Files iCloud never uploads, so a handoff must not wait for them or list them: Finder's
+# .DS_Store, and the lock files Office (~$name) and LibreOffice (.~lock.name#) leave beside
+# an open document -- three of those held a send for its full 15 minutes on 2026-12-27.
+def junk(f): return f==".DS_Store" or f.startswith("~$") or (f.startswith(".~lock.") and f.endswith("#"))
 root,outdir,name=sys.argv[1],sys.argv[2],sys.argv[3]
 ts=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 dest=os.path.join(outdir,f"{name}.{ts}.manifest.json")
@@ -1028,7 +1032,7 @@ files=[]
 for dp,_,fn in os.walk(root):
     if ".handoff" in dp.split(os.sep): continue
     for f in fn:
-        if f==".DS_Store": continue
+        if junk(f): continue
         fp=os.path.join(dp,f); rel=os.path.relpath(fp,root)
         try:
             h=hashlib.md5(open(fp,"rb").read()).hexdigest()
@@ -1313,6 +1317,10 @@ wait_for_files(){
   [ -n "$man" ] || man="$HANDOFF/projects/$name.manifest.json"   # pre-timestamp layout
   python3 - "$PROJECTS" "$name" "$man" "$timeout" "$HANDOFF" <<'PY'
 import os,sys,json,time,hashlib
+# Files iCloud never uploads, so a handoff must not wait for them or list them: Finder's
+# .DS_Store, and the lock files Office (~$name) and LibreOffice (.~lock.name#) leave beside
+# an open document -- three of those held a send for its full 15 minutes on 2026-12-27.
+def junk(f): return f==".DS_Store" or f.startswith("~$") or (f.startswith(".~lock.") and f.endswith("#"))
 projects,name,man,timeout,handoff=sys.argv[1],sys.argv[2],sys.argv[3],int(sys.argv[4]),sys.argv[5]
 root=os.path.join(projects,name)
 
@@ -1331,7 +1339,7 @@ def present(pull=True):
     for dp,_,fn in os.walk(root):
         if ".handoff" in dp.split(os.sep): continue
         for f in fn:
-            if f==".DS_Store": continue
+            if junk(f): continue
             fp=os.path.join(dp,f)
             try: st=os.stat(fp)
             except OSError: continue
@@ -1348,6 +1356,11 @@ expected=None
 if os.path.exists(man):
     try: expected=json.load(open(man))
     except Exception: pass
+# A manifest written before 1.6.1 can list lock files that will never arrive: drop them.
+if expected and isinstance(expected.get("files"),list):
+    keep=[f for f in expected["files"] if not junk(os.path.basename(f.get("path","")))]
+    if len(keep)!=len(expected["files"]):
+        expected["files"]=keep; expected["count"]=len(keep); expected["bytes"]=sum(f.get("size",0) for f in keep)
 
 start=time.time(); last=""
 while time.time()-start<timeout:
@@ -1407,13 +1420,17 @@ wait_uploaded(){
   man="$(ls -1 "$HANDOFF/projects/$name."*.manifest.json 2>/dev/null | sort | tail -1)"
   python3 - "$PROJECTS/$name" "$timeout" "$man" <<'PY'
 import os,sys,subprocess,re,time
+# Files iCloud never uploads, so a handoff must not wait for them or list them: Finder's
+# .DS_Store, and the lock files Office (~$name) and LibreOffice (.~lock.name#) leave beside
+# an open document -- three of those held a send for its full 15 minutes on 2026-12-27.
+def junk(f): return f==".DS_Store" or f.startswith("~$") or (f.startswith(".~lock.") and f.endswith("#"))
 root,timeout,man=sys.argv[1],int(sys.argv[2]),sys.argv[3]
 
 def files():
     out=[]
     for dp,_,fn in os.walk(root):
         for f in fn:
-            if f==".DS_Store": continue
+            if junk(f): continue
             out.append(os.path.join(dp,f))
     if man and os.path.exists(man): out.append(man)
     return out

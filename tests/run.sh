@@ -278,6 +278,21 @@ check "never moved: the local project link"            [ "$(project_link Plain)"
 check "not in this side's list: fails"                 not project_link Missing
 unset -f spaces_file project_link
 
+# ── 9. lock files iCloud never uploads stay out of a handoff ────────────────────────
+echo "lock files (bin/tandem)"
+eval "$(extract "$REPO/bin/tandem" write_manifest)"
+PROJECTS="$TMP/lk/Projects"; HANDOFF="$TMP/lk/_handoff"; mkdir -p "$PROJECTS/P"
+echo data > "$PROJECTS/P/Tracker.xlsx"
+echo lock > "$PROJECTS/P/~\$Tracker.xlsx"
+echo lock > "$PROJECTS/P/.~lock.Tracker.xlsx#"
+write_manifest P >/dev/null 2>&1
+MF="$(/bin/ls "$HANDOFF/projects/"P.*.manifest.json 2>/dev/null | head -1)"
+check "manifest written"                               test -f "$MF"
+check "  lists the document"                           grep -q '"Tracker.xlsx"' "$MF"
+check "  leaves out Office's ~\$ lock file"            not grep -q '~\$Tracker' "$MF"
+check "  leaves out LibreOffice's .~lock file"         not grep -q '.~lock' "$MF"
+unset -f write_manifest
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
