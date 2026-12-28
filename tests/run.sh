@@ -291,7 +291,15 @@ check "manifest written"                               test -f "$MF"
 check "  lists the document"                           grep -q '"Tracker.xlsx"' "$MF"
 check "  leaves out Office's ~\$ lock file"            not grep -q '~\$Tracker' "$MF"
 check "  leaves out LibreOffice's .~lock file"         not grep -q '.~lock' "$MF"
-unset -f write_manifest
+
+# ── 10. an empty file counts as arrived ─────────────────────────────────────────────
+# It never takes up disk blocks, so a receive once waited 15 minutes for it (2026-12-27).
+echo "empty files (bin/tandem)"
+eval "$(extract "$REPO/bin/tandem" wait_for_files)"
+: > "$PROJECTS/P/empty.jpg"
+rm -f "$HANDOFF/projects/"P.*.manifest.json; write_manifest P >/dev/null 2>&1
+check "an empty file is received at once"              wait_for_files P 5
+unset -f write_manifest wait_for_files
 
 echo
 echo "$pass passed, $fail failed"

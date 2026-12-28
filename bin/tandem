@@ -1349,7 +1349,8 @@ def present(pull=True):
                         while fh.read(1<<20): pass
                     st=os.stat(fp)
                 except OSError: pass
-            out[os.path.relpath(fp,root)]=(st.st_size, st.st_blocks>0)
+            # An empty file never takes up blocks, so it counts as here once it exists.
+            out[os.path.relpath(fp,root)]=(st.st_size, st.st_size==0 or st.st_blocks>0)
     return out
 
 expected=None
