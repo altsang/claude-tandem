@@ -340,8 +340,11 @@ extension Store {
     // MARK: doing
 
     func profileArgs(_ side: String) -> [String] {
-        guard let p = profile(forSide: side), !p.isDefault else { return [] }
-        return ["--profile", p.id]
+        if let p = profile(forSide: side) { return p.isDefault ? [] : ["--profile", p.id] }
+        // Not matched to a loaded profile: the side still names its own ("Mac@Profile").
+        // Falling back to no profile ran a receive for Junipera as Personal (2026-12-27).
+        if let at = side.firstIndex(of: "@") { return ["--profile", String(side[side.index(after: at)...])] }
+        return []
     }
 
     @discardableResult
