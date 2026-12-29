@@ -734,10 +734,10 @@
 "On %@" = "On %@";
 
 /* Projects.swift */
-"On claude.ai" = "On claude.ai";
+"on claude.ai" = "on claude.ai";
 
 /* Projects.swift */
-"on claude.ai" = "on claude.ai";
+"On claude.ai" = "On claude.ai";
 
 /* Projects.swift */
 "On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account." = "On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account.";
@@ -747,6 +747,9 @@
 
 /* Projects.swift */
 "On claude.ai · on every Mac" = "On claude.ai · on every Mac";
+
+/* Projects.swift */
+"On claude.ai, every Mac" = "On claude.ai, every Mac";
 
 /* Projects.swift */
 "on claude.ai, every Mac" = "on claude.ai, every Mac";

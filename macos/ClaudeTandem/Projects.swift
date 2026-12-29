@@ -307,7 +307,10 @@ struct ProjectsView: View {
                 legendItem(.coming, String(localized: "On its way", comment: "Projects legend, capitalised: the project is being sent to this place"))
                 legendItem(.copy, String(localized: "Old copy, locked", comment: "Projects legend: a stale, locked copy is here"))
                 legendItem(.only, String(localized: "Only here", comment: "Projects legend, capitalised: the project exists only in this place"))
-                legendItem(.cloud, String(localized: "On claude.ai", comment: "Projects legend, capitalised: the project lives on claude.ai"))
+                HStack(spacing: 5) {
+                    CloudSpan(tint: .secondary).frame(width: 36)
+                    Text("On claude.ai, every Mac", comment: "Projects legend, capitalised: one claude.ai project, on every Mac signed in to it")
+                }
             }
             Text("Drag a project’s mark to another profile or Mac to move it there. A project only on this Mac is shared first.").foregroundStyle(.secondary)
             HStack(spacing: 4) {
@@ -346,7 +349,7 @@ struct ProjectGridRow: View {
                         // profile's columns, not one per Mac (which read as two copies).
                         let w = ProjectsView.col * CGFloat(g.places.count)
                         if c == g.name {
-                            CellMark(state: .cloud, tint: hexColor(g.color)).frame(width: w, height: 26)
+                            CloudSpan(tint: hexColor(g.color)).padding(.horizontal, 6).frame(width: w, height: 26)
                                 .accessibilityElement(children: .ignore)
                                 .accessibilityLabel(String(localized: "\(g.name): on claude.ai, on every Mac", comment: "VoiceOver: a claude.ai project's one mark under its profile"))
                                 .help(String(localized: "On claude.ai in \(g.name): one project, the same on every Mac signed in to it"))
@@ -421,6 +424,18 @@ struct PlaceCell: View {
         case .cloud: return String(localized: "on claude.ai", comment: "Projects grid cell caption, lower case: the project lives on claude.ai")
         case .none: return ""
         }
+    }
+}
+
+/// A claude.ai project: one band across all of a profile's Mac columns, so a single mark
+/// says "on every Mac" where a dot in one column read as "on this Mac only".
+struct CloudSpan: View {
+    let tint: Color
+    var body: some View {
+        Capsule().fill(tint.opacity(0.22))
+            .overlay(Capsule().strokeBorder(tint.opacity(0.5), lineWidth: 1))
+            .overlay(Image(systemName: "cloud.fill").font(.system(size: 10)).foregroundStyle(tint))
+            .frame(height: 16)
     }
 }
 
@@ -679,7 +694,7 @@ struct ProjectInspector: View {
                         // On claude.ai it is one project for every Mac: one cell across them.
                         let on = c == g.name
                         VStack(spacing: 3) {
-                            CellMark(state: on ? .cloud : .none, tint: hexColor(g.color))
+                            if on { CloudSpan(tint: hexColor(g.color)).padding(.horizontal, 8) }
                             if on { Text("on claude.ai, every Mac", comment: "Inspector cell caption: a claude.ai project, one for every Mac").font(.caption2).foregroundStyle(.secondary) }
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
