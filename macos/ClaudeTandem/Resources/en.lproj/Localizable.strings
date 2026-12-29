@@ -103,6 +103,9 @@
 /* Handoffs.swift */
 "%@ — received by %@" = "%@ — received by %@";
 
+/* Projects.swift */
+"%@: on claude.ai, on every Mac" = "%@: on claude.ai, on every Mac";
+
 /* main.swift */
 "%lld earlier sessions to bring in" = "%lld earlier sessions to bring in";
 
@@ -740,7 +743,13 @@
 "On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account." = "On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account.";
 
 /* Projects.swift */
+"On claude.ai in %@: one project, the same on every Mac signed in to it" = "On claude.ai in %@: one project, the same on every Mac signed in to it";
+
+/* Projects.swift */
 "On claude.ai · on every Mac" = "On claude.ai · on every Mac";
+
+/* Projects.swift */
+"on claude.ai, every Mac" = "on claude.ai, every Mac";
 
 /* Projects.swift */
 "On its way" = "On its way";

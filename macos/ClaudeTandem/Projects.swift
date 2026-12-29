@@ -341,7 +341,21 @@ struct ProjectGridRow: View {
             .frame(width: nameWidth, alignment: .leading)
             ForEach(store.placeGroups) { g in
                 HStack(spacing: 0) {
-                    ForEach(g.places) { pl in PlaceCell(store: store, r: r, place: pl, width: ProjectsView.col, height: 26) }
+                    if let c = r.cloud {
+                        // One project on claude.ai, the same on every Mac: one mark across the
+                        // profile's columns, not one per Mac (which read as two copies).
+                        let w = ProjectsView.col * CGFloat(g.places.count)
+                        if c == g.name {
+                            CellMark(state: .cloud, tint: hexColor(g.color)).frame(width: w, height: 26)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(String(localized: "\(g.name): on claude.ai, on every Mac", comment: "VoiceOver: a claude.ai project's one mark under its profile"))
+                                .help(String(localized: "On claude.ai in \(g.name): one project, the same on every Mac signed in to it"))
+                        } else {
+                            Color.clear.frame(width: w, height: 26)
+                        }
+                    } else {
+                        ForEach(g.places) { pl in PlaceCell(store: store, r: r, place: pl, width: ProjectsView.col, height: 26) }
+                    }
                 }
                 .padding(.horizontal, 2)
             }
@@ -661,6 +675,17 @@ struct ProjectInspector: View {
             ForEach(store.placeGroups) { g in
                 GridRow {
                     Text(g.name).font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                    if let c = r.cloud {
+                        // On claude.ai it is one project for every Mac: one cell across them.
+                        let on = c == g.name
+                        VStack(spacing: 3) {
+                            CellMark(state: on ? .cloud : .none, tint: hexColor(g.color))
+                            if on { Text("on claude.ai, every Mac", comment: "Inspector cell caption: a claude.ai project, one for every Mac").font(.caption2).foregroundStyle(.secondary) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.1)))
+                        .gridCellColumns(max(macs.count, 1))
+                    } else {
                     ForEach(macs, id: \.self) { m in
                         if let pl = g.places.first(where: { $0.mac == m }) {
                             PlaceCell(store: store, r: r, place: pl, width: 84, height: 44, caption: true)
@@ -668,6 +693,7 @@ struct ProjectInspector: View {
                         } else {
                             Text("—").foregroundStyle(.tertiary).frame(width: 84, height: 44)
                         }
+                    }
                     }
                 }
             }
