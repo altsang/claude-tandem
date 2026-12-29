@@ -13,3 +13,12 @@ events/
 
 # A throwaway test language from tools/l10n.py pseudo
 macos/ClaudeTandem/Resources/pseudo.lproj/
+
+# Python's compiled cache (tools/l10n.py)
+__pycache__/
+
+# A third-party skill pack installed on this Mac for Claude Code: kept local,
+# not part of Tandem's source or its Homebrew download
+.agents/
+.claude/skills/
+skills-lock.json
