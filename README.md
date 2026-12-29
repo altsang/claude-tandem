@@ -284,6 +284,7 @@ then run `./bin/tandem`, or put `bin/` on your `PATH`. You'll need `python3` wit
 |---|---|
 | **[Profiles guide](docs/profiles.md)** | several accounts on one Mac — setup, naming and badges, updates, how it works |
 | **[Handoffs guide](docs/handoffs.md)** | moving projects between accounts and Macs — shared drive, skill, daily loop, holds, memory |
+| **[Moving claude.ai projects](docs/moving-claude-ai-projects.md)** | copying a project made on claude.ai to another account with Claude in Chrome, which Tandem doesn't do itself |
 | **[Command reference](docs/reference.md)** | every command and flag, the files Tandem keeps, environment variables, and [automation](docs/reference.md#automation): JSON, events, hooks, the app↔CLI table |
 | **[Handoffs, rethought](docs/design-handoffs-v2.md)** | why handoffs work the way they do since 1.1: intents, notifications, deferred receive, presence |
 | **[Troubleshooting](docs/troubleshooting.md)** | symptoms, causes and fixes — most of them silent failures found the hard way |

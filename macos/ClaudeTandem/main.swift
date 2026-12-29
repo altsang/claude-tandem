@@ -305,6 +305,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         for (t, path, translated) in [
             (String(localized: "Claude Tandem Help"), "README.md", "README.md"),
             (String(localized: "Handoffs Guide"), "docs/handoffs.md", "handoffs.md"),
+            (String(localized: "Moving claude.ai Projects"), "docs/moving-claude-ai-projects.md", "moving-claude-ai-projects.md"),
             (String(localized: "Troubleshooting"), "docs/troubleshooting.md", "troubleshooting.md")] {
             add(help, t) { [unowned self] in NSWorkspace.shared.open(self.helpURL(path, translated: translated)) }
         }

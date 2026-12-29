@@ -316,8 +316,10 @@ struct ProjectsView: View {
             HStack(spacing: 4) {
                 Text("A project on claude.ai is on every Mac signed in to that account. Tandem doesn’t move it.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                InfoButton(text: String(localized: "A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so it can’t be moved to another profile."))
+                InfoButton(text: String(localized: "A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so Tandem can’t move it to another profile."))
             }
+            Button("How to move one to another account with Claude in Chrome") { store.openMoveGuide() }
+                .buttonStyle(.link)
         }
         .font(.caption)
     }
@@ -457,10 +459,18 @@ struct CellMark: View {
 // MARK: actions
 
 extension Store {
+    /// The guide to copying a claude.ai project to another account with Claude in Chrome.
+    func openMoveGuide() {
+        let file = "moving-claude-ai-projects.md"
+        let url = app?.helpURL("docs/\(file)", translated: file)
+            ?? URL(string: "https://github.com/altsang/claude-tandem/blob/main/docs/\(file)")!
+        NSWorkspace.shared.open(url)
+    }
+
     /// One line on where a project is, from this Mac's point of view.
     func status(_ r: PRow) -> String {
         if let c = r.cloud {
-            return String(localized: "On claude.ai in \(c). Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account.", comment: "Project status; the placeholder is the profile")
+            return String(localized: "On claude.ai in \(c). Claude shows it on every Mac signed in to that account. Tandem doesn’t move it, but you can copy it to another account with Claude in Chrome.", comment: "Project status; the placeholder is the profile")
         }
         guard r.shared else {
             return isMine(r.side) ? String(localized: "Only in \(placeLabel(r.side)). Drag its mark to another place to move it: it’s shared first, its folder copied to the shared drive and checked file by file.")
@@ -624,6 +634,10 @@ struct ProjectInspector: View {
                 }
                 section(String(localized: "Where it is", comment: "Inspector section heading")) { miniGrid }
                 Text(store.status(r)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if r.cloud != nil {
+                    Button("How to Move It to Another Account") { store.openMoveGuide() }
+                        .buttonStyle(.link)
+                }
                 if let c = store.cloudName(r) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Called “\(c)” in Claude: it was renamed on claude.ai, and this Mac still has the old name.")

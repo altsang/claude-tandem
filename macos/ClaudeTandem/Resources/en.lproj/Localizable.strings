@@ -167,7 +167,7 @@
 "A profile for your second account: %@" = "A profile for your second account: %@";
 
 /* Projects.swift */
-"A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so it can’t be moved to another profile." = "A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so it can’t be moved to another profile.";
+"A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so Tandem can’t move it to another profile." = "A project made on claude.ai, or in the Claude app on your phone, lives on Anthropic’s servers, so Claude shows it wherever that account is signed in. Tandem lists it from that profile’s Claude on this Mac, as of when Claude last loaded its project list. Its files and chats stay with the account, so Tandem can’t move it to another profile.";
 
 /* Projects.swift */
 "A project on claude.ai is on every Mac signed in to that account. Tandem doesn’t move it." = "A project on claude.ai is on every Mac signed in to that account. Tandem doesn’t move it.";
@@ -556,6 +556,12 @@
 /* Window.swift */
 "Holds no shared project. Projects come here when they’re handed to %@, and leave with Hand Off." = "Holds no shared project. Projects come here when they’re handed to %@, and leave with Hand Off.";
 
+/* Projects.swift */
+"How to Move It to Another Account" = "How to Move It to Another Account";
+
+/* Projects.swift */
+"How to move one to another account with Claude in Chrome" = "How to move one to another account with Claude in Chrome";
+
 /* Handoffs.swift */
 "iCloud Drive" = "iCloud Drive";
 
@@ -645,6 +651,9 @@
 
 /* Projects.swift */
 "Move To" = "Move To";
+
+/* main.swift */
+"Moving claude.ai Projects" = "Moving claude.ai Projects";
 
 /* Window.swift */
 "Name" = "Name";
@@ -740,7 +749,7 @@
 "On claude.ai" = "On claude.ai";
 
 /* Projects.swift */
-"On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account." = "On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem can’t move it to another profile: its files and chats stay with the account.";
+"On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem doesn’t move it, but you can copy it to another account with Claude in Chrome." = "On claude.ai in %@. Claude shows it on every Mac signed in to that account. Tandem doesn’t move it, but you can copy it to another account with Claude in Chrome.";
 
 /* Projects.swift */
 "On claude.ai in %@: one project, the same on every Mac signed in to it" = "On claude.ai in %@: one project, the same on every Mac signed in to it";
