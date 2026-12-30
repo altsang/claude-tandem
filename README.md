@@ -172,10 +172,10 @@ tandem send "My Project" --to Madoka@work                # hand it to the other 
 tandem --profile work receive "My Project"               # take it as that account, then ⌘V
 ```
 
-**With the app on both ends, there's no terminal at all.** `/handoff` writes the brief and says where it's going. Tandem on this Mac asks **Send it?**, and Tandem on the other side announces **It arrived — Receive**. Receiving verifies every file and claims the project at once, even with Claude open. The steps that need that Claude closed finish by themselves when it quits. **Open in Claude** brings up the right profile with the brief on the clipboard, and says where to find the project in it. You can also **ask** for a project from the Mac that doesn't have it.
+**With the app on both ends, there's no terminal at all.** `/handoff` writes the brief and says where it's going. Tandem on this Mac asks **Send it?**, and Tandem on the other side announces **It arrived — Receive**. Receiving verifies every file and claims the project at once, even with Claude open. The steps that need that Claude closed finish by themselves when it quits. **Open in Claude** opens the project itself, in the right profile's Claude, with the brief on the clipboard to paste. You can also **ask** for a project from the Mac that doesn't have it.
 
 <p align="center">
-  <img src="assets/handoff-app-demo.svg" alt="Two Macs side by side, no terminal. On Madoka, /handoff writes the brief; a Claude Tandem notification asks to send Film Kit to Ji-su; the send sheet confirms; the Inbox ticks off brief, files and memory snapshot, ownership event, and the upload. On Ji-su a notification says Film Kit arrived; one click on Receive verifies every file by md5, claims it, leaves the memory merge for when Claude quits, and Open in Claude brings Claude forward with a notification saying the project is under Projects and the brief is on the clipboard; pasted, Claude picks up. Madoka is then told it was received" width="880"/>
+  <img src="assets/handoff-app-demo.svg" alt="Two Macs side by side, no terminal. On Madoka, /handoff writes the brief; a Claude Tandem notification asks to send Film Kit to Ji-su; the send sheet confirms; the Inbox ticks off brief, files and memory snapshot, ownership event, and the upload. On Ji-su a notification says Film Kit arrived; one click on Receive verifies every file by md5, claims it, leaves the memory merge for when Claude quits, and Open in Claude opens the project in Claude with a notification saying the brief is on the clipboard; pasted, Claude picks up. Madoka is then told it was received" width="880"/>
   <br/><sub>The same handoff through the app — a notification on each Mac, each step as the CLI reports it.</sub>
 </p>
 
@@ -194,12 +194,9 @@ Tandem moves projects that live on a Mac: ones made in the Claude app with a fol
 
 Between Macs this doesn't matter, because claude.ai shows the project on every Mac signed in to that account. Between accounts there's nothing on the Mac to copy: the Mac keeps only the project's name, while its instructions, knowledge files and chats stay on claude.ai, readable only by that account. Tandem could read them by borrowing the sign-in Claude saves on your Mac (its OAuth tokens). **It doesn't, on purpose.** That would mean pulling credentials out of another app and calling claude.ai in ways it doesn't document for other tools, all to read one project with a login that can do far more. A public tool shouldn't ask you to trust it with that.
 
-**Workarounds.** These are clunky and manual, and none of them moves the project's chats:
+**Copying one with Claude in Chrome.** Tandem won't automate claude.ai, but you can, in your own browser: Claude in Chrome reads the project in one account and recreates it in the other, while you watch and sign in yourself. **[Moving claude.ai projects](docs/moving-claude-ai-projects.md)** walks through it, with prompts to start from and how to check the result. The app links to it from the Projects legend, from a claude.ai project's inspector, and from Help › Moving claude.ai Projects. Instructions, descriptions, text files and project memory come across. Chats can't continue in the new account, so each one is saved as a full transcript among the new project's files. The original is archived, not deleted.
 
-- **Copy it by hand.** In the account that owns it, copy the project's instructions and download its knowledge files. In the other account, make a new project, paste the instructions and add the files.
-- **The same in a browser.** Do it on claude.ai, signed in to one account and then the other; a private window keeps the two apart. A browser agent can do the copying, but you still sign in to each account yourself.
-- **claude.ai's data export** (*Settings › Privacy › Export data*), which emails you a download link. You still make the project in the other account and add the files yourself.
-- **Start it on a Mac next time.** A project made in the Claude app with a folder is one Tandem can move between accounts and Macs.
+The same can be done by hand, or from claude.ai's data export (*Settings › Privacy › Export data*). And a project made in the Claude app with a folder is one Tandem can move between accounts and Macs.
 
 The details, and what was tried: [finding 35](docs/findings.md#35-a-project-made-on-claudeai-cant-be-moved-to-another-account--tandem-wont-use-claudes-sign-in).
 
@@ -221,7 +218,7 @@ The details, and what was tried: [finding 35](docs/findings.md#35-a-project-made
 - **Open Claude Tandem…** opens the window, and **Settings…** (⌘,) its settings. Everything else is there.
 
 <p align="center">
-  <img src="assets/window-demo.svg" alt="The Claude Tandem window. The Inbox shows Film Kit waiting for the work profile; one click on Receive turns it into a finished receive, and Open in Claude says where the project is in Claude. The Projects page is a grid of every project against each profile on each Mac; dragging Adobe Stock Plan's mark from default on Madoka to default on Ji-su lights up the target, opens the send sheet, and after Send the mark shows it on its way. The Macs page shows Madoka and Ji-su side by side: online, Tandem 1.3.0, iCloud Drive in sync, and each profile's account, what it holds and what is on its way" width="880"/>
+  <img src="assets/window-demo.svg" alt="The Claude Tandem window. The Inbox shows Film Kit waiting for the work profile; one click on Receive turns it into a finished receive, and Open in Claude opens the project in Claude. The Projects page is a grid of every project against each profile on each Mac; dragging Adobe Stock Plan's mark from default on Madoka to default on Ji-su lights up the target, opens the send sheet, and after Send the mark shows it on its way. The Macs page shows Madoka and Ji-su side by side: online, Tandem 1.6.6, iCloud Drive in sync, and each profile's account, what it holds and what is on its way" width="880"/>
   <br/><sub>The window: what's waiting, every project in every place — drag a mark to move it — and every Mac.</sub>
 </p>
 
@@ -231,12 +228,12 @@ The details, and what was tried: [finding 35](docs/findings.md#35-a-project-made
 |---|---|
 | **Get Started** | a checklist from a second profile to the `/handoff` skill. Once every step is done the window opens on the Inbox when something is waiting, else on Projects, and the checklist is under Help |
 | **Inbox** | what's waiting for you, and sends and receives running now, step by step |
-| **Projects** | a grid of every project against every place it can be: each profile on each Mac. A dot shows who has it, an arrow a project on its way, a ring an old copy, a square a project on one Mac only, a cloud a project that exists only on claude.ai (on every Mac signed in to that account; it can't be moved, see [finding 35](docs/findings.md#35-a-project-made-on-claudeai-cant-be-moved-to-another-account--tandem-wont-use-claudes-sign-in)). Drag a project's mark to another place to move it there: it's handed off, asked for, or shared first when it's only on one Mac. Select one for where it is and its history. Right-click for Move To (the same moves without dragging), Open in Claude, History, the newest brief and Unlock |
+| **Projects** | a grid of every project against every place it can be: each profile on each Mac. A dot shows who has it, an arrow a project on its way, a ring an old copy, a square a project on one Mac only, a band with a cloud across a profile's Mac columns a project that exists only on claude.ai (one project, on every Mac signed in to that account; Tandem can't move it, see [below](#what-tandem-cant-move-projects-made-on-claudeai)). Drag a project's mark to another place to move it there: it's handed off, asked for, or shared first when it's only on one Mac. Select one for where it is and its history. Right-click for Move To (the same moves without dragging), Take Back (a handoff you sent that hasn't been received yet), Open in Claude, History, the newest brief and Unlock |
 | **Macs** | every Mac running Tandem: when it was last seen, its Tandem version and iCloud health, each profile on it with its account, and what each holds |
 | **A profile** | the projects it holds (Hand Off…) and the ones coming to it (Receive), its accounts, its name, badge and Dock launcher. Show Claude, Claude Code and Quit are in the toolbar; right-click it in the sidebar for those and Rename. The **+** beside *Profiles*, or File › New Profile…, makes a new one |
 
 <p align="center">
-  <img src="assets/projects-demo.svg" alt="The Projects page. Columns for the default and work profiles, each on Madoka and Ji-su, with this Mac's columns tinted; rows for three shared projects and two that are only on one Mac, each with a dot, an arrow, a ring or a square where it is; the legend below. Adobe Stock Plan is selected: the inspector beside the grid shows where it is (an old copy on Madoka, on its way to Ji-su), its status and note, and its history" width="880"/>
+  <img src="assets/projects-demo.svg" alt="The Projects page. Columns for the default and work profiles, each on Madoka and Ji-su, with this Mac's columns tinted; rows for three shared projects and two that are only on one Mac, each with a dot, an arrow, a ring or a square where it is, and one project on claude.ai, drawn as one band across both of its profile's Mac columns; the legend below, with a link to the guide for moving a claude.ai project to another account. Adobe Stock Plan is selected: the inspector beside the grid shows where it is (an old copy on Madoka, on its way to Ji-su), its status and note, and its history" width="880"/>
   <br/><sub>The Projects page, with a project selected: where it is, its note and its history.</sub>
 </p>
 
@@ -262,7 +259,7 @@ brew upgrade claude-tandem && tandem menubar           # the app is rebuilt from
 
 | Needs | For |
 |---|---|
-| macOS with the Claude desktop app | everything — tested on macOS 26 and 27, Claude 4.29 |
+| macOS with the Claude desktop app | everything — tested on macOS 26 and 27, Claude 20.10 |
 | [Homebrew](https://brew.sh) | the install above |
 | Command Line Tools (`xcode-select --install`) | the app only — `tandem menubar` builds it on your Mac with `swiftc`; Xcode isn't needed (from 1.1.1) |
 | A drive both Macs sync — iCloud Drive by default | handoffs between Macs only; profiles on one Mac need nothing shared |

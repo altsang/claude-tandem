@@ -583,9 +583,9 @@ def handoff_app():
            + t(bx + 52, by + 34, "Pasted · HANDOFF_film_kit.md", 11, weight=600)
            + t(bx + 52, by + 50, "task · status · next steps …", 10.5, "#5F5F66")
            + t(bx, by + 84, "Read it — picking up at the edit pass.", 11.5), 17.6)
-    # Open in Claude says where the project is: Claude has no link to a local project
+    # Open in Claude opens the project itself (1.6.0); the notification says only what's left: paste
     n5, _ = note(526, 32, 366, "Film Kit is in Claude (default)",
-                 "Open it from Projects in Claude’s sidebar,\nstart a task, and paste: the brief is on the clipboard.")
+                 "Start a task and paste: the brief is on the clipboard.")
     sc.add(n5, 17.0, 19.6)
     # and Madoka hears it landed
     n4, _ = note(140, 32, 300, "Film Kit was received", "default on Ji-su verified every file and holds it now.")
@@ -613,8 +613,26 @@ def mark(cx, cy, kind, color):
     return f'<rect x="{cx-6}" y="{cy-6}" width="12" height="12" rx="3" fill="{color}"></rect>'   # only here
 
 
+def cloud_glyph(cx, cy, s, fill):
+    """SF Symbols' cloud.fill, simplified: three bumps on a flat base, s wide."""
+    k = s / 14
+    return (f'<path d="M{cx-6*k} {cy+5.5*k}a3.2 3.2 0 0 1 0.3-6.3a4.3 4.3 0 0 1 8.2-1.2a3.4 3.4 0 0 1 3.5 3.8'
+            f'a1.9 1.9 0 0 1 0 3.7Z" fill="{fill}"></path>')
+
+
+def cloud_band(x0, x1, cy, color):
+    """A claude.ai project's mark (CloudSpan): one capsule across all of a profile's Mac columns, a cloud in the
+    middle, so it reads as one project on every Mac rather than a copy on each."""
+    return (f'<rect x="{x0}" y="{cy-7}" width="{x1-x0}" height="14" rx="7" fill="{color}" fill-opacity="0.22" '
+            f'stroke="{color}" stroke-opacity="0.5"></rect>' + cloud_glyph((x0 + x1) / 2, cy, 11, color))
+
+
 def row_icon(x, y, shared):
-    """The row's SF Symbol: folder for a shared project, desktopcomputer for one only on one Mac."""
+    """The row's SF Symbol: folder for a shared project, desktopcomputer for one only on one Mac, cloud for one
+    on claude.ai."""
+    if shared == "cloud":
+        return (f'<path d="M{x+3} {y}a3 3 0 0 1 0.3-5.9a4.2 4.2 0 0 1 8-1.1a3.3 3.3 0 0 1 3.4 3.6a1.8 1.8 0 0 1 0 3.4Z" '
+                f'fill="none" stroke="#8E8E93" stroke-width="1.2" stroke-linejoin="round"></path>')
     if shared:
         return (f'<path d="M{x} {y-8}h4.2l1.6 1.8h6.7a1 1 0 0 1 1 1v7.7a1 1 0 0 1 -1 1h-11.5a1 1 0 0 1 -1-1Z" '
                 f'fill="none" stroke="#8E8E93" stroke-width="1.2" stroke-linejoin="round"></path>')
@@ -645,7 +663,8 @@ def group_by_button(x, y):
 
 def projects_grid(cx, cw, Y, cols, rows, legend_w, selected=None):
     """The Projects page's grid: profile names over their columns, each column's Mac, the two sections, the legend.
-    rows: (name, shared, {column: kind}); cols: centres, default on Madoka, Ji-su, then work on Madoka, Ji-su."""
+    rows: (name, shared, {column: kind}), or (name, "cloud", profile index) for a project on claude.ai;
+    cols: centres, default on Madoka, Ji-su, then work on Madoka, Ji-su."""
     pc = [GRAPH, GRAPH, TEAL, TEAL]
     g = []
     for (c0, c1), name, col in (((cols[0], cols[1]), "default", GRAPH), ((cols[2], cols[3]), "work", TEAL)):
@@ -662,11 +681,16 @@ def projects_grid(cx, cw, Y, cols, rows, legend_w, selected=None):
             g.append(f'<rect x="{cx+4}" y="{top+2}" width="{cw-4}" height="28" rx="6" fill="#DCE5FA"></rect>')
         g.append(row_icon(cx + 14, top + 20, shared) + t(cx + 36, top + 20, name, 12.5, weight=600 if sel else 400)
                  + "".join(f'<rect x="{c-26}" y="{top+4}" width="52" height="24" rx="6" fill="{HERE_TINT}"></rect>'
-                           for c in cols[::2] if not sel))
-        for i, kind in cells.items():
-            g.append(mark(cols[i], top + 16, kind, pc[i]))
+                           for i, c in enumerate(cols[::2]) if not sel and not (shared == "cloud" and i == cells)))
+        if shared == "cloud":
+            c0, c1 = cols[2 * cells], cols[2 * cells + 1]
+            g.append(cloud_band(c0 - 22, c1 + 22, top + 16, pc[2 * cells]))
+        else:
+            for i, kind in cells.items():
+                g.append(mark(cols[i], top + 16, kind, pc[i]))
         tops[name] = top
-    shared = [r for r in rows if r[1]]; only = [r for r in rows if not r[1]]
+    shared = [r for r in rows if r[1] is True]; only = [r for r in rows if not r[1]]
+    cloud = [r for r in rows if r[1] == "cloud"]
     y = Y + 122
     section(y, f"Shared · moves between places · {len(shared)}")
     for r in shared:
@@ -676,31 +700,42 @@ def projects_grid(cx, cw, Y, cols, rows, legend_w, selected=None):
     section(y, f"Only on one Mac · {len(only)}"); y += 8
     for r in only:
         row(y, *r); y += 32
+    if cloud:
+        y += 26
+        section(y, f"On claude.ai · on every Mac · {len(cloud)}"); y += 8
+        for r in cloud:
+            row(y, *r); y += 32
     lx, ly = cx + 8, y + 26
-    for kind, label, w in (("has", "Has it", 62), ("coming", "On its way", 84), ("old", "Old copy, locked", 116), ("only", "Only here", 70)):
+    for kind, label, w in (("has", "Has it", 58), ("coming", "On its way", 80), ("old", "Old copy, locked", 112), ("only", "Only here", 76)):
         g.append(mark(lx + 6, ly - 4, kind, "#8E8E93") + t(lx + 18, ly, label, 10.5, "#5F5F66")); lx += w
-    lines = ["Drag a project’s mark to another profile or Mac to move it there. A project only on this Mac is shared first.",
-             "Projects that exist only on claude.ai aren’t listed: they’re on every Mac signed in to that account already."]
     if legend_w < 600:      # the window is narrower with the inspector open: the legend wraps
-        lines = ["Drag a project’s mark to another profile or Mac to move it there.", "A project only on this Mac is shared first.",
-                 "Projects that exist only on claude.ai aren’t listed: they’re on every", "Mac signed in to that account already."]
+        lx, ly = cx + 8, ly + 20
+    g.append(cloud_band(lx, lx + 36, ly - 4, "#8E8E93") + t(lx + 42, ly, "On claude.ai, every Mac", 10.5, "#5F5F66"))
+    lines = [("Drag a project’s mark to another profile or Mac to move it there. A project only on this Mac is shared first.", False),
+             ("A project on claude.ai is on every Mac signed in to that account. Tandem doesn’t move it.", True)]
+    if legend_w < 600:
+        lines = [("Drag a project’s mark to another profile or Mac to move it there.", False),
+                 ("A project only on this Mac is shared first.", False),
+                 ("A project on claude.ai is on every Mac signed in to that account.", False),
+                 ("Tandem doesn’t move it.", True)]
     yy = ly + 22
-    for i, ln in enumerate(lines):
+    for i, (ln, info) in enumerate(lines):
         g.append(t(cx + 8, yy, ln, 10.5, "#5F5F66"))
-        if i == len(lines) - 1:
+        if info:
             ix = cx + 8 + text_width(ln, 10.5) + 10
             g.append(f'<circle cx="{ix}" cy="{yy-3.5}" r="5.5" fill="none" stroke="#8E8E93"></circle>' + t(ix, yy, "i", 8, "#8E8E93", 700, "middle"))
         yy += 15 if legend_w < 600 and i % 2 == 0 else 19
+    g.append(t(cx + 8, yy, "How to move one to another account with Claude in Chrome", 10.5, BLUE))
     return "".join(g), tops
 
 
 def window_tour():
-    sc = Scene(900, 500, 23.0)
+    sc = Scene(900, 572, 23.0)
     desktop(sc)
-    X, Y, Wd, Hd = 30, 38, 840, 448
+    X, Y, Wd, Hd = 30, 38, 840, 520
     cx, cw = X + 190 + 20, Wd - 190 - 40
     TB, TC = 6.9, 15.6          # Projects from TB, Macs from TC
-    pages = (("handoffs", "Inbox", "1 waiting", 0, TB), ("projects", "Projects", "5 projects · 3 shared · 2 on one Mac", TB, TC),
+    pages = (("handoffs", "Inbox", "1 waiting", 0, TB), ("projects", "Projects", "6 projects · 3 shared · 2 on one Mac · 1 on claude.ai", TB, TC),
              ("macs", "Macs", "2 Macs · 2 online", TC, None))
     for sel, title, sub, a, b in pages:
         w_, _ = tandem_window(X, Y, Wd, Hd, title, sel, side_w=190, badge_n=1 if sel == "handoffs" else 0, subtitle=sub)
@@ -710,7 +745,7 @@ def window_tour():
         return (f'<rect x="{x}" y="{y}" width="{w}" height="24" rx="7" fill="{fill}"></rect>'
                 + t(x + w / 2, y + 16, label, 11.5, color, 600, "middle"))
 
-    # ---- Inbox: Film Kit waits; Receive; then Open in Claude says where the project is
+    # ---- Inbox: Film Kit waits; Receive; then Open in Claude opens it, with the brief on the clipboard
     sc.add(t(cx + 8, Y + 68, "Waiting for you", 11, "#5F5F66", 600) + box(Y + 76, 54), 0, TB)
     sc.add(f'<circle cx="{cx+16}" cy="{Y+96}" r="4" fill="#34C759"></circle>'
            + t(cx + 28, Y + 100, "Film Kit — from default on Ji-su", 12.5, weight=700)
@@ -728,7 +763,7 @@ def window_tour():
            + t(cx + 28, Y + 206, "Every file verified (md5) · Claimed · Memory merged · Brief HANDOFF_film_kit.md", 10.5, "#5F5F66")
            + btn(cx + cw - 112, Y + 178, 100, "Open in Claude"), 3.6, TB)
     n_open, _ = note(cx + cw - 360, 30, 360, "Film Kit is in Claude (work)",
-                     "Open it from Projects in Claude’s sidebar, start a task,\nand paste: the brief is on the clipboard.")
+                     "Start a task and paste: the brief is on the clipboard.")
     sc.add(n_open, 5.0, 6.8)
 
     # ---- Projects: every project against every place; drag a mark to move it
@@ -738,7 +773,8 @@ def window_tour():
         ("Film Kit", True, {1: "old", 2: "has"}),
         ("Quicken Reconciliation", True, {0: "old", 1: "has"}),
         ("Garden Notes", False, {0: "only"}),
-        ("Q4 Launch Plan", False, {2: "only"})), cw)
+        ("Q4 Launch Plan", False, {2: "only"}),
+        ("Trip Ideas", "cloud", 0)), cw)
     sc.add(grid + group_by_button(X + Wd - 50, Y + 20), TB, TC)
     R = [tops["Adobe Stock Plan"]]
     ay = R[0] + 16
@@ -792,10 +828,10 @@ def window_tour():
         return s
     mp = (t(cx, Y + 66, "Each Mac running Tandem publishes a card every few minutes.", 11, "#5F5F66")
           + f'<circle cx="{cx+356}" cy="{Y+62}" r="5.5" fill="none" stroke="#8E8E93"></circle>' + t(cx + 356, Y + 65, "i", 8, "#8E8E93", 700, "middle")
-          + card(cx, Y + 80, (cw - 14) / 2, "Madoka", "This Mac", "#34C759", "1.3.0", "In sync",
+          + card(cx, Y + 80, (cw - 14) / 2, "Madoka", "This Mac", "#34C759", "1.6.6", "In sync",
                  [("A", GRAPH, "default", "Madoka", "you@personal.com · Max", "Holds no shared project", None, "3 projects defined in its Claude"),
                   ("W", TEAL, "work", "Madoka@work", "you@company.com · Team", "Holds Film Kit", None, "2 projects defined in its Claude")])
-          + card(cx + (cw - 14) / 2 + 14, Y + 80, (cw - 14) / 2, "Ji-su", "Online · seen 1 min ago", "#34C759", "1.3.0", "In sync",
+          + card(cx + (cw - 14) / 2 + 14, Y + 80, (cw - 14) / 2, "Ji-su", "Online · seen 1 min ago", "#34C759", "1.6.6", "In sync",
                  [("A", GRAPH, "default", "Ji-su", "you@personal.com · Max", "Holds Quicken Reconciliation",
                    "On its way here: Adobe Stock Plan", "3 projects defined in its Claude")]))
     sc.add(mp, TC)
@@ -816,21 +852,22 @@ def window_tour():
 def projects_still():
     """The Projects page as it stands after the tour's drag: Adobe Stock Plan selected, on its way to Ji-su,
     and the inspector open on it, with its own small grid (profiles down, Macs across) and its history."""
-    sc = Scene(1000, 540, 1.0)
+    sc = Scene(1000, 640, 1.0)
     desktop(sc)
-    X, Y, Wd, Hd = 30, 38, 940, 488
+    X, Y, Wd, Hd = 30, 38, 940, 588
     iw = 272                                   # the inspector's width
     ix = X + Wd - iw
     cx = X + 190 + 20
     cw = ix - 16 - cx
-    w_, _ = tandem_window(X, Y, Wd, Hd, "Projects", "projects", side_w=190, subtitle="5 projects · 3 shared · 2 on one Mac")
+    w_, _ = tandem_window(X, Y, Wd, Hd, "Projects", "projects", side_w=190, subtitle="6 projects · 3 shared · 2 on one Mac · 1 on claude.ai")
     cols = [cx + 210, cx + 266, cx + 334, cx + 390]
     grid, tops = projects_grid(cx, cw, Y, cols, (
         ("Adobe Stock Plan", True, {0: "old", 1: "coming"}),
         ("Film Kit", True, {1: "old", 2: "has"}),
         ("Quicken Reconciliation", True, {0: "old", 1: "has"}),
         ("Garden Notes", False, {0: "only"}),
-        ("Q4 Launch Plan", False, {2: "only"})), cw, selected="Adobe Stock Plan")
+        ("Q4 Launch Plan", False, {2: "only"}),
+        ("Trip Ideas", "cloud", 0)), cw, selected="Adobe Stock Plan")
     ins = [f'<path d="M{ix} {Y+44}H{X+Wd-0.5}V{Y+Hd-10}a10 10 0 0 1 -10 10H{ix}Z" fill="#FAFAFB"></path>',
            f'<line x1="{ix}" y1="{Y+44}" x2="{ix}" y2="{Y+Hd}" stroke="#E2E3E8"></line>']
     x0, y = ix + 16, Y + 76

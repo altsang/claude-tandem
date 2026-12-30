@@ -913,6 +913,14 @@ that icon showed nothing once the window was closed or minimized. **Fix (1.3.2):
 desktop` sends the same reopen event before activating. Tested on Madoka with the window closed and
 with it minimized, Personal's Claude in front each time: Junipera's window came back both times.
 
+**Wrong, as of 2026-12 (1.6.0):** Claude does open a project from a link:
+`claude://claude.ai/space/<id>` for a local project and `claude://claude.ai/project/<uuid>` for a
+claude.ai one. `tandem open P` sends it to the copy of Claude the profile runs from, since every
+copy shares Claude's app id, and Open in Claude uses it. Claude now also moves a local project to
+claude.ai by itself a few minutes after first seeing it, so the claude.ai link is used once
+`spaces.json` records that move. If the link doesn't take, the app falls back to the 1.2.0
+behaviour: bring Claude forward and say where the project is.
+
 ---
 
 ## 33. `IFS=$'\t' read` collapses empty fields
@@ -993,9 +1001,9 @@ Making it a local project first doesn't work any more. Linking a folder to a cla
 older behaviour, where a linked folder turned the project into a local one Tandem can hand off, is
 gone. Photography had a folder linked and was watched for 30 minutes with no change.
 
-**What Tandem does (1.3.3):** it lists these projects under **On claude.ai** (a cloud on the
-Projects page, *Only on claude.ai* in `tandem where`) so the grid is complete, and doesn't offer to
-move them.
+**What Tandem does (1.3.3):** it lists these projects under **On claude.ai** (from 1.6.5 one band
+with a cloud across the profile's Mac columns on the Projects page, *Only on claude.ai* in
+`tandem where`) so the grid is complete, and doesn't offer to move them.
 
 **Workarounds.** All of these are clunky and all of them are manual, so treat them as a last resort.
 None of them moves the project's chats.
@@ -1012,6 +1020,15 @@ None of them moves the project's chats.
   yourself, and you wait for the email.
 - **Start it on a Mac next time.** A project made in the Claude app with a folder is a local
   project, and Tandem can move that one between profiles and Macs.
+
+**Tried in December 2026: the browser route, end to end.** Ten Personal projects were copied to Junipera
+with Claude in Chrome, signed in to one account at a time. Instructions, descriptions, Markdown
+knowledge files and the project memory panel came across as text; each chat came across as a full
+Markdown transcript among the new project's files; a synced Google Doc had to be linked again, and a folder linked
+from the Mac had to be linked again from the receiving account's Claude app. Two went into
+projects of the same name that Junipera already had. Each original was archived once its copy was
+checked. It needed the user only to sign in to each account. It's the
+workaround to reach for, and 1.6.6 links it from the app: [Moving claude.ai projects](moving-claude-ai-projects.md).
 
 ## 36. Chrome keeps a helper running from the Dock copy — and repair waited on it forever
 
